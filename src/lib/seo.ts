@@ -9,7 +9,7 @@ export const SITE_NAME = 'Dancing Java';
 export const DEFAULT_SITE_URL = 'https://javaeer.github.io/dancing-java';
 export const HOME_TITLE = 'Dancing Java · Java 后端原理、中间件与架构交互图解';
 export const HOME_DESCRIPTION =
-  '51 大旗舰可交互可视化专题与 50 题模拟自测，系统拆解 Java 集合并发、Linux 堆外内存、TCP/TLS、MySQL EXPLAIN 与 Online DDL、Protobuf/RPC、分布式 ID、LSM/Raft、Redis/ES/MQ/Flink/ClickHouse、Spring 安全、DDD、K8s、AI 网关评测与线上事故排障剧本。';
+  '64 个交互式可视化专题与 50 题模拟自测，涵盖 Java 集合并发、Linux 堆外内存、TCP/TLS、MySQL/PG/LSM/Raft、Redis/ES/RabbitMQ/对象存储、Spring 安全、多租户与 API 网关、Docker/CI/CD/发布/Flyway/测试金字塔/双写对账、SLO、K8s 与 AI 网关评测。';
 
 export interface TopicSeoMeta {
   title: string;

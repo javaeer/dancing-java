@@ -15,8 +15,10 @@ import {
   type CareerTrack,
   type TopicId,
 } from '../data/topics';
+import { TOPIC_ENRICHMENT, TIER_META } from '../data/topicEnrichment';
+import { PRODUCTION_GUIDES } from '../data/productionGuides';
 
-type DirFilter = 'all' | 'todo' | 'bookmarked' | 'flagship';
+type DirFilter = 'all' | 'todo' | 'bookmarked' | 'quick' | 'standard' | 'deep' | 'prod';
 
 interface HomeHubProps {
   onSelectTopic: (topicId: TopicId, anchor?: string) => void;
@@ -32,23 +34,23 @@ const TRACK_INFO: Record<
 > = {
   mid: {
     label: '1–3 年核心夯实',
-    desc: '打穿集合哈希、JUC 并发、TCP/TLS 网络、MySQL 事务锁、Redis 缓存与 Spring 事务坑。',
-    recommended: ['hashmap', 'concurrent', 'threadpool', 'aqs', 'tcp', 'mvcc', 'rediscache', 'springpitfalls'],
+    desc: '打穿集合哈希、JUC 并发、TCP/TLS 网络、MySQL 事务锁、Redis 缓存、Docker 分层镜像与测试金字塔。',
+    recommended: ['hashmap', 'concurrent', 'threadpool', 'tcp', 'mvcc', 'rediscache', 'docker', 'testpyramid'],
   },
   senior: {
     label: '3–5 年+ 大厂进阶',
-    desc: '重点补齐分库分表、Raft/LSM 存储底座、分布式锁、OAuth 2.1、K8s 进阶、Linux 堆外与秒杀。',
-    recommended: ['mysqlengine', 'raft', 'lsmtree', 'security', 'k8sadv', 'linuxoffheap', 'seckill', 'obs'],
+    desc: '补齐交付验证链（发布/CI/CD/Flyway/对账）、多租户隔离、API 网关、SLO 错误预算与 K8s 调优。',
+    recommended: ['release', 'cicd', 'datavalidate', 'multitenant', 'gateway', 'slo', 'k8sadv', 'obs'],
   },
   architect: {
     label: '架构师 / 高可用专家',
-    desc: '从系统边界思考多活容灾、DDD 建模、实时 OLAP、IM/Feed 设计、Java 21–25 与容量模型。',
-    recommended: ['multiregion', 'ddd', 'sysdesign', 'olap', 'ext', 'javamodern', 'capacity', 'postgres'],
+    desc: '从系统边界思考多活容灾、长连接集群、异步任务编排、RabbitMQ/Kafka、DDD 建模与容量模型。',
+    recommended: ['multiregion', 'longconn', 'asyncjob', 'rabbitmq', 'ddd', 'sysdesign', 'capacity', 'datavalidate'],
   },
   ai: {
     label: 'AI + Java 复合岗',
-    desc: '掌握 PostgreSQL pgvector HNSW、Spring AI RAG 精排、MCP / Agent 工作流与容器调优。',
-    recommended: ['postgres', 'ai', 'mcp', 'security', 'javamodern', 'k8sadv'],
+    desc: '掌握 PostgreSQL pgvector HNSW、Spring AI RAG 精排、MCP / Agent、AI 网关评测与异步长任务。',
+    recommended: ['postgres', 'ai', 'mcp', 'aigateway', 'asyncjob', 'storage'],
   },
 };
 
@@ -68,7 +70,7 @@ export function HomeHub({
     lastTopic && lastTopic !== 'home' && TOPIC_MAP[lastTopic]
       ? TOPIC_MAP[lastTopic]
       : TOPIC_MAP.hashmap;
-  const flagshipCount = STUDY_TOPICS.filter((t) => t.depth === 'flagship').length;
+  const prodGuideCount = Object.keys(PRODUCTION_GUIDES).length;
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12">
@@ -82,8 +84,8 @@ export function HomeHub({
             把后端核心原理、真实事故现场与架构权衡做成可动手拆解的图解实验
           </h1>
           <p className="text-[15px] leading-[1.75] text-[#475569] max-w-[66ch]">
-            覆盖集合并发、TCP/TLS 网络、Linux &amp; 堆外内存、Raft &amp; LSM 存储底座、MySQL/PostgreSQL、
-            实时 OLAP、Spring 安全与 DDD、K8s 进阶、高并发高可用以及 MCP / AI 工程化。桌面与移动端按需懒加载，秒开流畅。
+            覆盖集合并发、TCP/TLS 与堆外内存、MySQL/PG/Raft/LSM 存储、Redis/ES/MQ/RabbitMQ/对象存储、
+            Spring 安全与多租户网关、Docker/CI/CD/发布/Flyway/测试金字塔/双写对账、SLO 与云原生 AI 工程。
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -130,9 +132,9 @@ export function HomeHub({
 
           <div className="grid grid-cols-2 gap-3 pt-1">
             <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E6EC]">
-              <div className="text-[11px] text-[#64748B]">旗舰深挖实验</div>
+              <div className="text-[11px] text-[#64748B]">含「生产五问」专题</div>
               <div className="mt-0.5 text-lg font-bold font-mono tabular-nums text-[#0F172A]">
-                {flagshipCount}
+                {prodGuideCount}
               </div>
             </div>
             <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E6EC]">
@@ -213,28 +215,31 @@ export function HomeHub({
         </div>
       </section>
 
-      {/* 6-Domain Full Directory with Quick Filters */}
+      {/* 7-Domain Full Directory with Tier & Progress Filters */}
       <section id="hub-domains" className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <div className="text-xs font-mono text-[#64748B]">全站知识地图</div>
-            <h2 className="text-xl font-bold text-[#0F172A] mt-0.5">6 大能力域完整索引</h2>
+            <h2 className="text-xl font-bold text-[#0F172A] mt-0.5">{DOMAINS.length - 1} 大能力域完整索引</h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E6EC]/60 rounded-md text-xs">
             {(
               [
                 { id: 'all', label: '全部' },
+                { id: 'quick', label: '速览入门' },
+                { id: 'standard', label: '工程进阶' },
+                { id: 'deep', label: '生产深挖' },
+                { id: 'prod', label: '含生产五问' },
                 { id: 'todo', label: '待学习' },
-                { id: 'bookmarked', label: `已收藏 (${bookmarks.length})` },
-                { id: 'flagship', label: '旗舰深挖' },
+                { id: 'bookmarked', label: `收藏 (${bookmarks.length})` },
               ] as Array<{ id: DirFilter; label: string }>
             ).map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setDirFilter(f.id)}
-                className={`px-3 py-1 rounded font-semibold cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
                   dirFilter === f.id ? 'bg-white text-[#1D4ED8] shadow-xs' : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
@@ -248,9 +253,13 @@ export function HomeHub({
           {DOMAINS.filter((d) => d.id !== 'overview').map((dom) => {
             const rawItems = TOPICS.filter((t) => t.domain === dom.id);
             const items = rawItems.filter((t) => {
+              const tier = TOPIC_ENRICHMENT[t.id]?.tier;
               if (dirFilter === 'todo') return !completed.includes(t.id);
               if (dirFilter === 'bookmarked') return bookmarks.includes(t.id);
-              if (dirFilter === 'flagship') return t.depth === 'flagship';
+              if (dirFilter === 'quick') return tier === 'quick';
+              if (dirFilter === 'standard') return tier === 'standard';
+              if (dirFilter === 'deep') return tier === 'deep';
+              if (dirFilter === 'prod') return Boolean(PRODUCTION_GUIDES[t.id]);
               return true;
             });
             const domDone = rawItems.filter((t) => completed.includes(t.id)).length;
@@ -304,8 +313,8 @@ export function HomeHub({
                               {item.subtitle}
                             </div>
                           </div>
-                          <span className="text-[11px] font-mono text-[#94A3B8] shrink-0">
-                            {item.depth === 'flagship' ? '深挖' : '标准'}
+                          <span className="text-[10px] font-mono text-[#64748B] shrink-0">
+                            {TIER_META[TOPIC_ENRICHMENT[item.id]?.tier ?? 'standard'].label.slice(0, 2)}
                           </span>
                         </button>
                       );

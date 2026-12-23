@@ -4,6 +4,7 @@ export type DomainId =
   | 'middleware'
   | 'distributed'
   | 'ha'
+  | 'delivery'
   | 'cloud';
 
 export type TopicId =
@@ -41,8 +42,10 @@ export type TopicId =
   | 'rediscache'
   | 'es'
   | 'mq'
+  | 'rabbitmq'
+  | 'storage'
   | 'olap'
-  // distributed (9)
+  // distributed (11)
   | 'spring'
   | 'springpitfalls'
   | 'security'
@@ -52,18 +55,30 @@ export type TopicId =
   | 'disttx'
   | 'ext'
   | 'ddd'
-  // ha (7)
+  | 'multitenant'
+  | 'gateway'
+  // ha (8)
   | 'seckill'
   | 'multiregion'
   | 'resilience'
   | 'sysdesign'
   | 'obs'
+  | 'slo'
   | 'playbook'
   | 'capacity'
-  // cloud (6)
+  // delivery (6)
+  | 'docker'
+  | 'release'
+  | 'cicd'
+  | 'flyway'
+  | 'testpyramid'
+  | 'datavalidate'
+  // cloud (8)
   | 'k8s'
   | 'k8sadv'
   | 'netty'
+  | 'longconn'
+  | 'asyncjob'
   | 'ai'
   | 'mcp'
   | 'aigateway';
@@ -86,7 +101,7 @@ export interface TopicMeta {
   keywords: string[];
   depth: DepthTier;
   readMinutes: number;
-  version: 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'v7' | 'v8';
+  version: 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'v7' | 'v8' | 'v9';
   tracks: CareerTrack[];
   anchors: NavAnchor[];
 }
@@ -94,10 +109,11 @@ export interface TopicMeta {
 export const DOMAINS: Array<{ id: DomainId; label: string; shortLabel: string; desc: string }> = [
   { id: 'overview', label: '总览 & 路线', shortLabel: '总览', desc: '全站地图、学习路径、真实 JD 缺口审计与模拟面试自测' },
   { id: 'core', label: 'Java 内功与网络', shortLabel: '内功', desc: '集合框架、JUC 并发、JVM 底层与 TCP/HTTP/TLS 网络地基' },
-  { id: 'middleware', label: '数据库与中间件', shortLabel: '中间件', desc: 'MySQL/PostgreSQL、分库分表、Redis、ES、MQ 与实时 OLAP' },
-  { id: 'distributed', label: 'Spring 与分布式', shortLabel: '分布式', desc: 'Spring 内核与高频坑、OAuth 2.1 安全、治理、锁、事务与 SPI' },
-  { id: 'ha', label: '高并发与架构', shortLabel: '架构', desc: '百万秒杀、异地多活、过载保护、系统设计、可观测与容量评估' },
-  { id: 'cloud', label: '云原生 & AI', shortLabel: '云原生&AI', desc: 'K8s 优雅停机、Netty 与 Loom 虚拟线程、RAG 与 MCP Agent' },
+  { id: 'middleware', label: '数据库与中间件', shortLabel: '中间件', desc: 'MySQL/PostgreSQL、分库分表、Redis、ES、MQ、对象存储与实时 OLAP' },
+  { id: 'distributed', label: 'Spring 与分布式', shortLabel: '分布式', desc: 'Spring 内核、OAuth 2.1、API 网关、多租户隔离、治理、锁与事务' },
+  { id: 'ha', label: '高并发与稳定性', shortLabel: '架构', desc: '百万秒杀、异地多活、过载保护、SLO 错误预算、可观测与容量评估' },
+  { id: 'delivery', label: '交付与质量工程', shortLabel: '交付&测试', desc: 'Docker 分层镜像、发布灰度、CI/CD、Flyway、测试金字塔与迁移对账' },
+  { id: 'cloud', label: '云原生 & AI', shortLabel: '云原生&AI', desc: 'K8s 优雅停机、Netty 长连接集群、异步任务状态机与 RAG/MCP' },
 ];
 
 export const TOPICS: TopicMeta[] = [
@@ -599,6 +615,36 @@ export const TOPICS: TopicMeta[] = [
       { href: '#olap-ck', label: 'ClickHouse 列式存储' },
     ],
   },
+  {
+    id: 'rabbitmq',
+    domain: 'middleware',
+    label: 'RabbitMQ 路由与积压',
+    subtitle: 'Exchange 路由 · Prefetch 预取 · TTL+DLX 死信与积压治理',
+    keywords: ['rabbitmq', 'amqp', 'exchange', 'prefetch', 'dlx', '死信队列', '延迟队列', '积压'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v9',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#rmq-routing', label: '路由与死信' },
+      { href: '#rmq-backlog', label: 'Prefetch 与积压' },
+    ],
+  },
+  {
+    id: 'storage',
+    domain: 'middleware',
+    label: '对象存储与文件链路',
+    subtitle: '预签名直传 vs 中转 · 分片断点续传 · 私有读与孤儿清理',
+    keywords: ['对象存储', 'oss', 'minio', 's3', '预签名', '直传', '分片上传', '防盗链'],
+    depth: 'flagship',
+    readMinutes: 15,
+    version: 'v9',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#obj-path', label: '直传与中转对比' },
+      { href: '#obj-lifecycle', label: '分片与生命周期' },
+    ],
+  },
 
   // Distributed (7)
   {
@@ -733,6 +779,36 @@ export const TOPICS: TopicMeta[] = [
       { href: '#ddd-agg', label: '聚合根与事件边界' },
     ],
   },
+  {
+    id: 'multitenant',
+    domain: 'distributed',
+    label: '多租户隔离与防串数据',
+    subtitle: '独立库/Schema/共享表 · 上下文透传 · 串数据五坑与定制收敛',
+    keywords: ['多租户', 'tenant_id', 'saas', '隔离', '串数据', '越权', 'idor', 'feature flag'],
+    depth: 'flagship',
+    readMinutes: 17,
+    version: 'v9',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#mt-matrix', label: '三档隔离矩阵' },
+      { href: '#mt-leak', label: '串数据演示' },
+    ],
+  },
+  {
+    id: 'gateway',
+    domain: 'distributed',
+    label: 'API 网关与流量边界',
+    subtitle: '阻塞 vs 非阻塞 · 过滤器时序 · 鉴权限流与防重试风暴',
+    keywords: ['api网关', 'gateway', 'zuul', '过滤器', '鉴权', '限流', '重试风暴', 'x-forwarded'],
+    depth: 'flagship',
+    readMinutes: 15,
+    version: 'v9',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#gw-pipeline', label: '请求过滤链路' },
+      { href: '#gw-retry', label: '超时与重试归属' },
+    ],
+  },
 
   // HA (6)
   {
@@ -812,6 +888,21 @@ export const TOPICS: TopicMeta[] = [
     ],
   },
   {
+    id: 'slo',
+    domain: 'ha',
+    label: 'SLI/SLO 与错误预算',
+    subtitle: '症状告警 vs 原因告警 · 燃烧率与发布冻结 · 复盘模板',
+    keywords: ['slo', 'sli', 'sla', '错误预算', '告警分级', '燃烧率', 'sre', '复盘'],
+    depth: 'flagship',
+    readMinutes: 15,
+    version: 'v9',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#slo-budget', label: '错误预算模拟器' },
+      { href: '#slo-alerts', label: '告警分级与治理' },
+    ],
+  },
+  {
     id: 'playbook',
     domain: 'ha',
     label: '线上事故排障剧本',
@@ -839,6 +930,98 @@ export const TOPICS: TopicMeta[] = [
     anchors: [
       { href: '#capacity-calc', label: '互动计算器' },
       { href: '#capacity-curve', label: '延迟拐点曲线' },
+    ],
+  },
+
+  // Delivery & Quality (6)
+  {
+    id: 'docker',
+    domain: 'delivery',
+    label: 'Docker 镜像与容器交付',
+    subtitle: '多阶段分层缓存 · glibc/musl 取舍 · 容器 JVM 与 Harbor',
+    keywords: ['docker', '容器', '镜像分层', 'layertools', 'alpine', 'distroless', 'harbor', 'buildx'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v9',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#docker-layers', label: '分层缓存命中' },
+      { href: '#docker-base', label: '基础镜像与交付' },
+    ],
+  },
+  {
+    id: 'release',
+    domain: 'delivery',
+    label: '发布策略与灰度回滚',
+    subtitle: '状态机门禁 · 蓝绿 vs 金丝雀 · 代码回滚与数据不可逆',
+    keywords: ['发布', '灰度', '金丝雀', '蓝绿', '滚动更新', '回滚', 'maxsurge', 'readiness'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v9',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#rel-rollout', label: '滚动门禁仿真' },
+      { href: '#rel-rollback', label: '回滚决策矩阵' },
+    ],
+  },
+  {
+    id: 'cicd',
+    domain: 'delivery',
+    label: 'CI/CD 流水线与制品',
+    subtitle: 'DAG 门禁 · 同一制品多环境晋升 · 配置外置与可追溯',
+    keywords: ['cicd', 'ci', 'cd', '流水线', '制品', 'configmap', 'semver', '门禁'],
+    depth: 'flagship',
+    readMinutes: 14,
+    version: 'v9',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#cicd-dag', label: '流水线门禁 DAG' },
+      { href: '#cicd-artifact', label: '制品晋升原则' },
+    ],
+  },
+  {
+    id: 'flyway',
+    domain: 'delivery',
+    label: 'Flyway 数据库版本迁移',
+    subtitle: 'Checksum 校验 · 前向修复替代 undo · CI 破坏性 SQL 门禁',
+    keywords: ['flyway', '数据库迁移', 'migration', 'checksum', 'baseline', 'schema', 'ddl'],
+    depth: 'flagship',
+    readMinutes: 13,
+    version: 'v9',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#flyway-sim', label: '迁移校验冲突' },
+      { href: '#flyway-rules', label: '前向修复规范' },
+    ],
+  },
+  {
+    id: 'testpyramid',
+    domain: 'delivery',
+    label: '测试金字塔与 Testcontainers',
+    subtitle: '反馈速度×置信度 · 契约测试 · 禁 Mock 边界与 Flaky 治理',
+    keywords: ['测试', 'junit', 'testcontainers', 'mockmvc', '契约测试', '集成测试', 'flaky', '覆盖率'],
+    depth: 'flagship',
+    readMinutes: 17,
+    version: 'v9',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#test-pyr', label: '金字塔成本曲线' },
+      { href: '#test-mock', label: '何时禁止 Mock' },
+    ],
+  },
+  {
+    id: 'datavalidate',
+    domain: 'delivery',
+    label: '双写校验与迁移对账',
+    subtitle: '双写五类不一致 · 行数/校验和比对 · 止损与暂不切换决策',
+    keywords: ['双写', '对账', '数据迁移', '校验和', '一致性', '补偿', '回滚判据', '验证'],
+    depth: 'flagship',
+    readMinutes: 17,
+    version: 'v9',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#dv-dual', label: '双写故障注入' },
+      { href: '#dv-reconcile', label: '校验与决策矩阵' },
     ],
   },
 
@@ -886,6 +1069,36 @@ export const TOPICS: TopicMeta[] = [
     anchors: [
       { href: '#netty-reactor', label: 'Reactor 与粘包拆包' },
       { href: '#java21-loom', label: 'Java 21 虚拟线程' },
+    ],
+  },
+  {
+    id: 'longconn',
+    domain: 'cloud',
+    label: '长连接集群与重连风暴',
+    subtitle: '容量三约束 · 心跳退避抖动 · 跨节点会话路由与分批发布',
+    keywords: ['长连接', '心跳', '重连风暴', 'jitter', '会话路由', '离线补拉', 'im', '推送'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v9',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#lc-storm', label: '重连风暴仿真' },
+      { href: '#lc-route', label: '会话路由与补拉' },
+    ],
+  },
+  {
+    id: 'asyncjob',
+    domain: 'cloud',
+    label: '异步长任务状态机',
+    subtitle: '状态流转 · 幂等去重 · 轮询 vs 签名回调与僵尸任务回收',
+    keywords: ['异步任务', '状态机', '幂等键', 'webhook', '轮询', '退避重试', '长任务'],
+    depth: 'flagship',
+    readMinutes: 15,
+    version: 'v9',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#aj-fsm', label: '状态机与退避' },
+      { href: '#aj-cb', label: '轮询与回调安全' },
     ],
   },
   {

@@ -174,6 +174,43 @@ export function K8sAdvancedLab() {
         note="使用 ExitOnOutOfMemoryError 让 Java 堆溢出时直接干净退出触发 K8s 重启，而不是陷入 100% CPU 的死循环假活状态。"
       />
 
+      <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
+          <div className="text-xs font-mono text-[#1D4ED8] font-medium">选型补充 · 边缘与中小资源集群</div>
+          <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+            标准 Kubernetes vs 轻量发行版 K3s
+          </h2>
+        </div>
+        <div className="p-4 sm:p-6 overflow-x-auto subtle-scroll">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-[#E2E6EC] text-[#64748B] font-mono">
+                <th className="py-2 pr-4">维度</th>
+                <th className="py-2 pr-4">标准 K8s</th>
+                <th className="py-2">轻量 K3s</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9] text-[#334155]">
+              <tr>
+                <td className="py-2.5 pr-4 font-semibold text-[#0F172A]">控制面与存储</td>
+                <td className="py-2.5 pr-4">多组件分离部署 + etcd 集群</td>
+                <td className="py-2.5">单二进制打包，默认 SQLite（高可用可切嵌入式 etcd / 外部库）</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-semibold text-[#0F172A]">默认组件与资源开销</td>
+                <td className="py-2.5 pr-4">需自选 CNI / Ingress / 存储驱动，控制面开销高</td>
+                <td className="py-2.5">内置 Flannel、Traefik 与 local-path，适合低配单机或边缘机房</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-semibold text-[#0F172A]">主要边界与代价</td>
+                <td className="py-2.5 pr-4">运维门槛与集群规模成本更高</td>
+                <td className="py-2.5">local-path PVC 绑定单节点（数据库慎重），大规模多租户扩展性弱于完整 K8s</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <FollowUpPanel
         items={[
           {

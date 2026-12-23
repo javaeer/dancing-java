@@ -25,6 +25,13 @@ import {
   normalizeBasePath,
 } from './lib/seo';
 import {
+  ProductionFivePanel,
+  QuickSummaryBanner,
+  SourcesAndNextPanel,
+} from './components/TopicMetaPanels';
+import { TOPIC_ENRICHMENT } from './data/topicEnrichment';
+import { PRODUCTION_GUIDES } from './data/productionGuides';
+import {
   buildPutTrace,
   cloneMapState,
   createEmptyMap,
@@ -97,6 +104,20 @@ const NettyVirtualThreadLab = lazy(() => import('./components/NettyVirtualThread
 const SpringAiRagLab = lazy(() => import('./components/SpringAiRagLab').then((m) => ({ default: m.SpringAiRagLab })));
 const McpAgentLab = lazy(() => import('./components/McpAgentLab').then((m) => ({ default: m.McpAgentLab })));
 const AiGatewayEvalLab = lazy(() => import('./components/AiGatewayEvalLab').then((m) => ({ default: m.AiGatewayEvalLab })));
+
+const DockerContainerLab = lazy(() => import('./components/DockerContainerLab').then((m) => ({ default: m.DockerContainerLab })));
+const ReleaseStrategyLab = lazy(() => import('./components/ReleaseStrategyLab').then((m) => ({ default: m.ReleaseStrategyLab })));
+const CicdPipelineLab = lazy(() => import('./components/CicdPipelineLab').then((m) => ({ default: m.CicdPipelineLab })));
+const FlywayMigrationLab = lazy(() => import('./components/FlywayMigrationLab').then((m) => ({ default: m.FlywayMigrationLab })));
+const TestPyramidLab = lazy(() => import('./components/TestPyramidLab').then((m) => ({ default: m.TestPyramidLab })));
+const DataValidateLab = lazy(() => import('./components/DataValidateLab').then((m) => ({ default: m.DataValidateLab })));
+const SloAlertingLab = lazy(() => import('./components/SloAlertingLab').then((m) => ({ default: m.SloAlertingLab })));
+const MultiTenantLab = lazy(() => import('./components/MultiTenantLab').then((m) => ({ default: m.MultiTenantLab })));
+const ApiGatewayLab = lazy(() => import('./components/ApiGatewayLab').then((m) => ({ default: m.ApiGatewayLab })));
+const LongConnClusterLab = lazy(() => import('./components/LongConnClusterLab').then((m) => ({ default: m.LongConnClusterLab })));
+const AsyncJobLab = lazy(() => import('./components/AsyncJobLab').then((m) => ({ default: m.AsyncJobLab })));
+const ObjectStorageLab = lazy(() => import('./components/ObjectStorageLab').then((m) => ({ default: m.ObjectStorageLab })));
+const RabbitMqProdLab = lazy(() => import('./components/RabbitMqProdLab').then((m) => ({ default: m.RabbitMqProdLab })));
 
 const InterviewRoadmap = lazy(() => import('./components/InterviewRoadmap').then((m) => ({ default: m.InterviewRoadmap })));
 const JdInsightsLab = lazy(() => import('./components/JdInsightsLab').then((m) => ({ default: m.JdInsightsLab })));
@@ -578,6 +599,13 @@ export default function App() {
           />
         ) : (
           <Suspense fallback={<LabLoadingFallback />}>
+            {activeMeta && activeMeta.domain !== 'overview' && TOPIC_ENRICHMENT[activeTopic] && (
+              <QuickSummaryBanner
+                topicId={activeTopic}
+                enrichment={TOPIC_ENRICHMENT[activeTopic]!}
+                hasProductionGuide={Boolean(PRODUCTION_GUIDES[activeTopic])}
+              />
+            )}
             {activeTopic === 'roadmap' && (
               <InterviewRoadmap onNavigateTopic={navigateTopic} completed={progress.completed} />
             )}
@@ -683,6 +711,8 @@ export default function App() {
             {activeTopic === 'rediscache' && <RedisCacheLab />}
             {activeTopic === 'es' && <EsInternalsLab />}
             {activeTopic === 'mq' && <MqReliabilityLab />}
+            {activeTopic === 'rabbitmq' && <RabbitMqProdLab />}
+            {activeTopic === 'storage' && <ObjectStorageLab />}
             {activeTopic === 'olap' && <RealtimeOlapLab />}
 
             {activeTopic === 'spring' && <SpringIocLab />}
@@ -694,21 +724,47 @@ export default function App() {
             {activeTopic === 'disttx' && <DistributedTxLab />}
             {activeTopic === 'ext' && <ExtensibilityLab />}
             {activeTopic === 'ddd' && <DddModelingLab />}
+            {activeTopic === 'multitenant' && <MultiTenantLab />}
+            {activeTopic === 'gateway' && <ApiGatewayLab />}
 
             {activeTopic === 'seckill' && <SeckillArchLab />}
             {activeTopic === 'multiregion' && <MultiRegionArchLab />}
             {activeTopic === 'resilience' && <ResilienceLab />}
             {activeTopic === 'sysdesign' && <SystemDesignSandboxLab />}
             {activeTopic === 'obs' && <ObservabilityLab />}
+            {activeTopic === 'slo' && <SloAlertingLab />}
             {activeTopic === 'playbook' && <IncidentPlaybookLab />}
             {activeTopic === 'capacity' && <CapacityPlannerLab />}
+
+            {activeTopic === 'docker' && <DockerContainerLab />}
+            {activeTopic === 'release' && <ReleaseStrategyLab />}
+            {activeTopic === 'cicd' && <CicdPipelineLab />}
+            {activeTopic === 'flyway' && <FlywayMigrationLab />}
+            {activeTopic === 'testpyramid' && <TestPyramidLab />}
+            {activeTopic === 'datavalidate' && <DataValidateLab />}
 
             {activeTopic === 'k8s' && <K8sGracefulLab />}
             {activeTopic === 'k8sadv' && <K8sAdvancedLab />}
             {activeTopic === 'netty' && <NettyVirtualThreadLab />}
+            {activeTopic === 'longconn' && <LongConnClusterLab />}
+            {activeTopic === 'asyncjob' && <AsyncJobLab />}
             {activeTopic === 'ai' && <SpringAiRagLab />}
             {activeTopic === 'mcp' && <McpAgentLab />}
             {activeTopic === 'aigateway' && <AiGatewayEvalLab />}
+
+            {activeMeta && activeMeta.domain !== 'overview' && PRODUCTION_GUIDES[activeTopic] && (
+              <ProductionFivePanel
+                topicId={activeTopic}
+                guide={PRODUCTION_GUIDES[activeTopic]!}
+              />
+            )}
+
+            {activeMeta && activeMeta.domain !== 'overview' && TOPIC_ENRICHMENT[activeTopic] && (
+              <SourcesAndNextPanel
+                enrichment={TOPIC_ENRICHMENT[activeTopic]!}
+                onSelectTopic={(tid) => navigateTopic(tid)}
+              />
+            )}
           </Suspense>
         )}
 
@@ -754,10 +810,10 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean 6-Domain Grouped Footer */}
+      {/* Clean 7-Domain Grouped Footer */}
       <footer className="border-t border-[#E2E6EC] bg-white">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-10 space-y-8">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 text-xs">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-6 text-xs">
             {DOMAINS.map((dom) => (
               <div key={dom.id} className="space-y-2.5">
                 <div className="font-bold text-[#0F172A]">{dom.shortLabel}</div>

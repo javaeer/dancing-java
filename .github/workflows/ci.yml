@@ -33,6 +33,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Content quality & anti-leak check
+        run: npm run check:content
+
       - name: Run unit tests (Vitest)
         run: npm test
 
