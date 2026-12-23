@@ -568,4 +568,40 @@ export const PRODUCTION_GUIDES: Partial<Record<TopicId, ProductionGuide>> = {
     ],
     cost: '无额外基础设施费用，但治理不当会导致 DB 连接池成为全站最低隐形瓶颈。',
   },
+
+  k8sspring: {
+    capacity:
+      '控制面与连接池预算：terminationGracePeriodSeconds ≥ preStop sleep + Spring graceful 窗口 + 业务线程池 awaitTermination + 10s 退出缓冲；DNS 缓存 TTL 与 CoreDNS（通常 30s）保持一致，避免缩容期间幽灵连接堆积。',
+    baselineNote: '无固定通用秒数；preStop 时长与连接池 maxLifeTime 应根据真实集群端点同步延迟与请求 P99 耗时实测标定。',
+    failures: [
+      {
+        symptom: '滚动发布或 HPA 缩容后出现持续 ConnectTimeout / 502，重启调用方 Pod 才恢复',
+        check: '先查 JVM 参数是否未限制 -Dsun.net.inetaddr.ttl=30（或 Netty 连接池未设 maxIdleTime），导致调用方继续缓存已销毁 Pod IP。',
+      },
+      {
+        symptom: 'Pod 退出日志中断、在途请求或定时任务未执行完即出现 Exit Code 137',
+        check: '先算清 preStop + Spring graceful + 自定义线程池收尾时间总和是否超过 terminationGracePeriodSeconds，并确认容器入口未用 shell 吞掉 SIGTERM。',
+      },
+      {
+        symptom: '更新 ConfigMap 后容器内配置文件未变或业务参数未生效',
+        check: '依次排查：ServiceAccount 是否缺 configmaps watch 权限、卷挂载是否误用了 subPath、配置类是否未标注 @RefreshScope 或未启用重绑策略。',
+      },
+    ],
+    tradeoffs: [
+      {
+        option: '纯 K8s 原生服务发现（Service DNS + ConfigMap）',
+        cost: '组件精简、故障面小且与 GitOps 契合，代价是跨集群互调与细粒度权重灰度需额外配合 Gateway API 或网格能力。',
+      },
+      {
+        option: 'K8s 编排 + Nacos 注册/配置双栈并行',
+        cost: '平滑兼容虚拟机与存量 Spring Cloud 体系，代价是维护三套隔离命名空间与双重健康探测口径，排障成本升高。',
+      },
+    ],
+    verify: [
+      '持续压测下执行 rollout restart，确认全程无幽灵 IP 超时与 Exit 137 强杀事件',
+      '核验 Pod 安全基线：runAsNonRoot: true、topologySpreadConstraints 打散副本与可用 PDB',
+      '将 ConfigMap 变更演练纳入预发门禁，确认低频配置能通过受控滚动重启稳定生效且支持一键回滚',
+    ],
+    cost: '多可用区反亲和与 PDB 要求无状态服务至少保留 2~3 个副本冗余，但能换取节点维护与单 AZ 抖动下的业务零中断。',
+  },
 };

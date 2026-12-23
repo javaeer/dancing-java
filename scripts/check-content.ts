@@ -10,7 +10,7 @@ import { PRODUCTION_GUIDES } from '../src/data/productionGuides.ts';
 import { TOPIC_ENRICHMENT } from '../src/data/topicEnrichment.ts';
 
 const FORBIDDEN_PATTERNS: Array<{ label: string; regex: RegExp }> = [
-  { label: '内部系统/公司/客户线索', regex: /云楼|vidu-java-sdk|claims\.json|netty-param|kafka-layer/i },
+  { label: '内部系统/公司/客户线索', regex: /云楼|YL-OBS|YL-OTel|yl-otel|vidu-java-sdk|claims\.json|netty-param|kafka-layer/i },
   { label: '个人项目或技能编号', regex: /\b(pj|sk)\d{1,2}\b/ },
   { label: '个人化第一人称生产声明', regex: /我们线上|我司|本公司|我们压过|生产环境我们/ },
 ];

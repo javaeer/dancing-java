@@ -125,6 +125,7 @@ export function RedisCacheLab() {
   const [shieldOn, setShieldOn] = useState(true);
   const [strategy, setStrategy] = useState<ConsistencyStrategy>('delete_first');
   const [raceStepIdx, setRaceStepIdx] = useState(4);
+  const [hotBuckets, setHotBuckets] = useState(10);
 
   const spec = DISASTERS.find((d) => d.id === disaster) ?? DISASTERS[0];
   const hitRate = shieldOn ? spec.shieldRedisHit : spec.rawRedisHit;
@@ -418,6 +419,72 @@ export function RedisCacheLab() {
           <div className="p-4 bg-[#F8FAFC] border border-[#E2E6EC] rounded-md text-xs leading-relaxed text-[#475569]">
             <span className="font-semibold text-[#0F172A]">当前步讲解：</span>
             {currentRace.note}
+          </div>
+        </div>
+      </section>
+
+      {/* Lab 3: Hot Key Bucket Sharding */}
+      <section className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 03 · 热点 Key 分桶打散</div>
+            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+              单分片打满时用 <span className="font-mono">baseKey_{'{0..N-1}'}</span> 权衡写分散与读放大
+            </h2>
+          </div>
+          <span className="text-xs font-mono text-[#0F766E] font-semibold">
+            当前分桶数：N = {hotBuckets}
+          </span>
+        </div>
+
+        <div className="p-4 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <label className="flex-1 space-y-1.5 text-xs">
+              <div className="flex justify-between font-semibold text-[#0F172A]">
+                <span>调整热 Key 分桶数量（模拟 50,000 写 QPS 计数热点）</span>
+                <span className="font-mono text-[#1D4ED8]">baseKey_0 ~ baseKey_{hotBuckets - 1}</span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={16}
+                value={hotBuckets}
+                onChange={(e) => setHotBuckets(Number(e.target.value))}
+                className="w-full accent-[#1D4ED8]"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="p-4 rounded-md border border-[#E2E6EC] bg-[#F8FAFC]">
+              <div className="text-[#64748B]">单分片平均写压力</div>
+              <div className="mt-1 font-mono text-lg font-bold text-[#0F172A]">
+                {Math.round(50000 / hotBuckets).toLocaleString()} QPS
+              </div>
+              <div className="mt-1 text-[11px] text-[#64748B]">
+                {hotBuckets === 1 ? '全量打在单一 Slot，极易触发热分片网卡/CPU 瓶颈' : `理想哈希分布下分散至最多 ${hotBuckets} 个桶`}
+              </div>
+            </div>
+            <div className="p-4 rounded-md border border-[#E2E6EC] bg-[#F8FAFC]">
+              <div className="text-[#64748B]">精准读取总和放大倍数</div>
+              <div className="mt-1 font-mono text-lg font-bold text-[#B45309]">{hotBuckets}× 键读取</div>
+              <div className="mt-1 text-[11px] text-[#64748B]">
+                需 Pipeline / 批量并发拉取全部 {hotBuckets} 个桶并在应用层求和
+              </div>
+            </div>
+            <div className="p-4 rounded-md border border-[#E2E6EC] bg-[#F8FAFC]">
+              <div className="text-[#64748B]">推荐适用策略</div>
+              <div className="mt-1 text-xs font-bold text-[#0F766E]">
+                {hotBuckets === 1 ? '常规低频 Key' : '点赞/曝光/分段库存计数'}
+              </div>
+              <div className="mt-1 text-[11px] text-[#64748B]">
+                读取端可用本地短 TTL 缓存聚合值，进一步消除读放大
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] text-xs text-[#1E3A8A] leading-relaxed">
+            <strong>Cluster 模式提示：</strong>如果使用 <code className="font-mono">MGET</code> 一次读取所有分桶，给键加花括号 <code className="font-mono">{'{baseKey}'}_0</code> 会把所有桶强制哈希到同一 Slot，<strong>反而失去分散写热点的效果</strong>！正确做法是让桶不带相同 Hash Tag，分散到不同分片后通过异步并发或 Pipeline 聚合。
           </div>
         </div>
       </section>

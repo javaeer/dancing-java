@@ -89,7 +89,7 @@ describe('Topics catalog integrity', () => {
   it('contains unique topic IDs and all study modules are flagship depth', () => {
     const ids = TOPICS.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(STUDY_TOPICS.length).toBe(64);
+    expect(STUDY_TOPICS.length).toBe(65);
     const nonFlagship = STUDY_TOPICS.filter((t) => t.depth !== 'flagship');
     expect(nonFlagship.map((t) => t.id)).toEqual([]);
   });

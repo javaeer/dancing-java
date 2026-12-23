@@ -69,7 +69,7 @@ export const TIER_META: Record<
 };
 
 /**
- * 全站 64 个学习专题的公开通用口径元数据：
+ * 全站 65 个学习专题的公开通用口径元数据：
  * - 60 秒首屏速览（3 条核心结论）
  * - 内容来源类型（避免混淆为个人履历声明）
  * - 阅读梯度（quick / standard / deep）
@@ -860,7 +860,22 @@ export const TOPIC_ENRICHMENT: Partial<Record<TopicId, TopicEnrichment>> = {
       { label: 'Kubernetes Docs', ref: 'Resource Management & HPA' },
       { label: 'K3s Documentation', ref: 'Lightweight Kubernetes Architecture' },
     ],
-    nextTopics: ['docker', 'release', 'linuxoffheap'],
+    nextTopics: ['k8sspring', 'docker', 'release'],
+  },
+  k8sspring: {
+    sourceType: 'production-pattern',
+    tier: 'deep',
+    tldr: [
+      'JVM / Reactor Netty 默认 DNS 缓存远超 CoreDNS 30s TTL，须显式设置 inetaddr.ttl 与连接池存活上限防止打向已销毁 Pod IP。',
+      '优雅停机是严格串行预算：preStop sleep + Spring graceful + 自定义线程池 awaitTermination 必须小于 terminationGracePeriodSeconds。',
+      'ConfigMap 热更新常踩 RBAC watch 缺失、subPath 挂载、普通 Properties Bean 未刷新三坑；低频配置优先走受控滚动重启。',
+    ],
+    sources: [
+      { label: 'Kubernetes Docs', ref: 'DNS for Services, Pod Lifecycle & ConfigMaps' },
+      { label: 'Spring Cloud Kubernetes Docs', ref: 'PropertySource Reload & RBAC Permissions' },
+      { label: 'OpenJDK Networking Properties', ref: 'networkaddress.cache.ttl / sun.net.inetaddr.ttl' },
+    ],
+    nextTopics: ['k8sadv', 'release', 'obs'],
   },
   netty: {
     sourceType: 'production-pattern',

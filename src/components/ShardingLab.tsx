@@ -269,6 +269,53 @@ long orderId = (snowflakePrefix << GENE_BITS) | gene;`}
         note="如果未来计划从 8 库扩到 16 库，建议在系统 Day 1 就预留足够基因位（例如 4 或 6 bit），否则旧订单号末尾基因位数不足会导致路由公式不兼容。"
       />
 
+      {/* Lightweight Evolution Endpoint */}
+      <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
+          <div className="text-xs font-mono text-[#0F766E] font-medium">理性架构选型 · 不要过度分片</div>
+          <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+            数据库演进的“轻量终态”：读写分离 vs 应用层分片 vs 代理层分片
+          </h2>
+        </div>
+        <div className="p-4 sm:p-6 space-y-4">
+          <div className="overflow-x-auto subtle-scroll border border-[#E2E6EC] rounded-md">
+            <table className="w-full text-left text-xs min-w-[680px]">
+              <thead className="bg-[#F8FAFC] border-b border-[#E2E6EC] text-[#475569]">
+                <tr>
+                  <th className="py-2.5 px-4 font-semibold">方案</th>
+                  <th className="py-2.5 px-4 font-semibold">典型定位与转发开销</th>
+                  <th className="py-2.5 px-4 font-semibold">适用边界</th>
+                  <th className="py-2.5 px-4 font-semibold">关键注意事项</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E6EC] text-[#334155]">
+                <tr>
+                  <td className="py-3 px-4 font-mono font-semibold text-[#0F172A] whitespace-nowrap">Dynamic-Datasource</td>
+                  <td className="py-3 px-4">注解驱动多数据源切换（如 <code className="font-mono">@DS("slave")</code>），零额外代理跳数</td>
+                  <td className="py-3 px-4">读写比高、单库容量未触顶，仅需读写分离或按业务库拆分的中小规模系统</td>
+                  <td className="py-3 px-4">慎防在 <code className="font-mono">@Transactional</code> 方法内切换数据源失效；写后强一致读需显式走主库。</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-mono font-semibold text-[#0F172A] whitespace-nowrap">ShardingSphere-JDBC</td>
+                  <td className="py-3 px-4">客户端 JAR 直连，零额外网络跳数、延迟最低</td>
+                  <td className="py-3 px-4">以 Java 为主、追求高吞吐与低延迟的分库分表场景</td>
+                  <td className="py-3 px-4">多实例分片规则变更建议接入 Nacos/ZooKeeper 动态刷新，避免灰度期间各节点路由口径不一致。</td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-mono font-semibold text-[#0F172A] whitespace-nowrap">ShardingSphere-Proxy</td>
+                  <td className="py-3 px-4">独立数据库协议代理，多一跳网络转发</td>
+                  <td className="py-3 px-4">异构多语言团队（Go/Python/Java 混用）或 DBA 统一运维入口</td>
+                  <td className="py-3 px-4">Proxy 自身必须多副本无状态部署并做好连接池与监控告警，防止成为新单点瓶颈。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="p-3.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] text-xs text-[#92400E] leading-relaxed">
+            <strong>常见陷阱：</strong>开启读写分离后，如果在同一个本地事务中先执行 <code className="font-mono">INSERT/UPDATE</code> 再执行 <code className="font-mono">SELECT</code>，一旦查询被错误路由至从库，主从同步延迟会导致“刚写完却查不到”的幽灵问题。ShardingSphere 默认在事务内将后续读绑定到主库，自定义多数据源拦截器时也必须遵循这一约束。
+          </div>
+        </div>
+      </section>
+
       <FollowUpPanel
         items={[
           {

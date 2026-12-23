@@ -100,6 +100,7 @@ const CapacityPlannerLab = lazy(() => import('./components/CapacityPlannerLab').
 
 const K8sGracefulLab = lazy(() => import('./components/K8sGracefulLab').then((m) => ({ default: m.K8sGracefulLab })));
 const K8sAdvancedLab = lazy(() => import('./components/K8sAdvancedLab').then((m) => ({ default: m.K8sAdvancedLab })));
+const K8sSpringDeepLab = lazy(() => import('./components/K8sSpringDeepLab').then((m) => ({ default: m.K8sSpringDeepLab })));
 const NettyVirtualThreadLab = lazy(() => import('./components/NettyVirtualThreadLab').then((m) => ({ default: m.NettyVirtualThreadLab })));
 const SpringAiRagLab = lazy(() => import('./components/SpringAiRagLab').then((m) => ({ default: m.SpringAiRagLab })));
 const McpAgentLab = lazy(() => import('./components/McpAgentLab').then((m) => ({ default: m.McpAgentLab })));
@@ -745,6 +746,7 @@ export default function App() {
 
             {activeTopic === 'k8s' && <K8sGracefulLab />}
             {activeTopic === 'k8sadv' && <K8sAdvancedLab />}
+            {activeTopic === 'k8sspring' && <K8sSpringDeepLab />}
             {activeTopic === 'netty' && <NettyVirtualThreadLab />}
             {activeTopic === 'longconn' && <LongConnClusterLab />}
             {activeTopic === 'asyncjob' && <AsyncJobLab />}

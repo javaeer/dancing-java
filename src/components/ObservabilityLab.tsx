@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Terminal } from 'lucide-react';
+import { Activity, ShieldCheck, Terminal } from 'lucide-react';
 import { CodeSnippet, FollowUpPanel, LabHero } from './lab/LabKit';
 
 type IncidentId = 'slow_sql' | 'full_gc' | 'lock_contention' | 'cpu_loop';
@@ -100,6 +100,7 @@ Concurrent Mark Aborted -> To-Space Exhausted -> Full GC (1140ms)`,
 export function ObservabilityLab() {
   const [incidentId, setIncidentId] = useState<IncidentId>('slow_sql');
   const [selectedIdx, setSelectedIdx] = useState(2);
+  const [otelCheck, setOtelCheck] = useState<'healthy' | 'connector' | 'queue' | 'auth'>('healthy');
 
   const inc = INCIDENTS[incidentId];
   const activeSpan = inc.spans[Math.min(selectedIdx, inc.spans.length - 1)];
@@ -239,6 +240,80 @@ export function ObservabilityLab() {
             code={inc.arthasOutput}
             note="提示：纯前端沙盘用于演示诊断思路；真实排障切记在 Arthas watch/trace 时加 -n 次数限制和条件过滤，防止高并发接口放大 CPU 负担。"
           />
+        </div>
+      </section>
+
+      {/* OTel Gateway Ingestion & Security Baseline */}
+      <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#0F766E]" />
+            <h2 className="text-base font-bold text-[#0F172A]">
+              OTel Collector Gateway 生产接入与安全基线自检
+            </h2>
+          </div>
+          <span className="text-[11px] font-mono text-[#64748B]">mTLS · 非 root 容器 · 最小权限 API Key</span>
+        </div>
+
+        <div className="p-4 sm:p-6 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: 'healthy', label: '健康生产基线' },
+                { id: 'connector', label: '误配：elasticapm 写进 processors' },
+                { id: 'queue', label: '误配：缺少 file_storage 持久队列' },
+                { id: 'auth', label: '误配：共用超级账号与 root 容器' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOtelCheck(opt.id)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md border cursor-pointer transition-colors ${
+                  otelCheck === opt.id
+                    ? opt.id === 'healthy'
+                      ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]'
+                      : 'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C]'
+                    : 'border-[#E2E6EC] bg-white text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div
+            className={`p-4 rounded-lg border text-xs leading-relaxed space-y-1.5 ${
+              otelCheck === 'healthy'
+                ? 'border-[#99F6E4] bg-[#F0FDFA] text-[#115E59]'
+                : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+            }`}
+          >
+            {otelCheck === 'healthy' && (
+              <>
+                <div className="font-bold">推荐链路：App OTel Agent → (mTLS + 入站专用 API Key) → Gateway Collector (file_storage 队列) → (出站写入专用 API Key) → ES / Kibana</div>
+                <p>Elasticsearch 数据流索引生命周期（ILM）通过 <code className="font-mono">@custom</code> 组件模板覆盖热/温/删阶段，避免直接改写官方受管模板被升级覆盖；Collector 进程严格以非 root 用户（如 UID 10001）运行并限制队列目录权限。</p>
+              </>
+            )}
+            {otelCheck === 'connector' && (
+              <>
+                <div className="font-bold">典型故障：APM 服务拓扑图与依赖延迟面板空白</div>
+                <p>在 OpenTelemetry Collector 与 Elastic 集成配置中，<code className="font-mono">elasticapm</code> 属于 <strong>connector</strong>（同时充当 traces pipeline 的 exporter 与 metrics pipeline 的 receiver），不能误配进 <code className="font-mono">processors</code>，否则服务映射指标完全不会生成。</p>
+              </>
+            )}
+            {otelCheck === 'queue' && (
+              <>
+                <div className="font-bold">典型故障：ES 维护或 Gateway 重启期间丢失大量 Trace / Log</div>
+                <p>仅依赖内存 <code className="font-mono">sending_queue</code> 无法抗住下游数分钟不可用或容器重启。生产 Gateway 必须启用 <code className="font-mono">file_storage</code> 扩展挂载持久卷持久化队列，并在启动前校验磁盘水位与 <code className="font-mono">memory_limiter</code> 阈值。</p>
+              </>
+            )}
+            {otelCheck === 'auth' && (
+              <>
+                <div className="font-bold">典型风险：凭证泄漏导致整套可观测集群被删库或提权</div>
+                <p>禁止让业务端与 Collector 共用超级管理员账号，应拆分为仅允许写入特定数据流的「入站 API Key」与「出站 API Key」，配合双向 mTLS 与定期轮换；同时严禁在生产编排文件里使用 <code className="font-mono">root</code> 身份运行 Collector，应改为预创建挂载目录并授予非特权 UID 属主。</p>
+              </>
+            )}
+          </div>
         </div>
       </section>
 

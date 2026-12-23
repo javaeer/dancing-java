@@ -73,9 +73,10 @@ export type TopicId =
   | 'flyway'
   | 'testpyramid'
   | 'datavalidate'
-  // cloud (8)
+  // cloud (9)
   | 'k8s'
   | 'k8sadv'
+  | 'k8sspring'
   | 'netty'
   | 'longconn'
   | 'asyncjob'
@@ -1054,6 +1055,24 @@ export const TOPICS: TopicMeta[] = [
     anchors: [
       { href: '#k8s-cgroup', label: 'cgroup 与 JVM 内存' },
       { href: '#k8s-canary', label: '金丝雀与 HPA 扩缩' },
+    ],
+  },
+  {
+    id: 'k8sspring',
+    domain: 'cloud',
+    label: 'Spring Cloud 上 K8s 语义对齐',
+    shortLabel: 'SC×K8s',
+    subtitle: 'DNS TTL 错位 · 三层串行停机 · ConfigMap 陷阱与安全基线',
+    keywords: ['spring cloud', 'kubernetes', 'k8s', 'dns ttl', 'inetaddr', 'configmap', 'subpath', 'refreshscope', 'pdb', 'cilium', 'argo rollouts'],
+    depth: 'flagship',
+    readMinutes: 19,
+    version: 'v9',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#k8sspring-dns', label: 'DNS TTL 错位' },
+      { href: '#k8sspring-shutdown', label: '三层串行停机' },
+      { href: '#k8sspring-config', label: 'ConfigMap 陷阱' },
+      { href: '#k8sspring-align', label: '语义分工与基线' },
     ],
   },
   {

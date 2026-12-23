@@ -371,6 +371,66 @@ export function MicroserviceGovLab() {
         </div>
       </section>
 
+      {/* Spring Cloud 2023+ Ecosystem Pitfalls */}
+      <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
+          <div className="text-xs font-mono text-[#B45309] font-medium">版本迁移避坑 · Spring Cloud 2023+ / Boot 3.x</div>
+          <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+            微服务治理高频静默故障与组件边界速查
+          </h2>
+        </div>
+        <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          {[
+            {
+              title: 'Gateway 缺少 LoadBalancer → 静默 503',
+              body: '使用 lb://service-name 路由时，Spring Cloud Gateway 启动器不再内置 Ribbon；若未显式引入 spring-cloud-starter-loadbalancer，网关不会启动报错，而是直接把请求静默返回 503 Service Unavailable。',
+              tag: '启动无报错',
+              tagClass: 'text-[#B91C1C] bg-[#FEF2F2] border-[#FECACA]',
+            },
+            {
+              title: '组件演进替代清单',
+              body: 'Ribbon → Spring Cloud LoadBalancer；Sleuth → Micrometer Tracing（对接 OTel/Brave）；Hystrix → Sentinel / Resilience4j；Zuul 1 → Spring Cloud Gateway。混用旧注解与 Boot 3 易引发自动装配失效。',
+              tag: '选型基准',
+              tagClass: 'text-[#1D4ED8] bg-[#EFF6FF] border-[#BFDBFE]',
+            },
+            {
+              title: 'Sentinel vs Resilience4j 别叠加到同一目标',
+              body: '两者都能做限流与熔断：Sentinel 强于可视化控制台与热点参数流控，Resilience4j 轻量且无外部依赖。同一条下游调用切忌同时套两层熔断器，否则统计窗口互相干扰、排障极难判断是谁触发了降级。',
+              tag: '边界清晰',
+              tagClass: 'text-[#0F766E] bg-[#F0FDFA] border-[#99F6E4]',
+            },
+            {
+              title: 'Nacos 临时实例故障期间“保护性冻结”',
+              body: '客户端网络分区导致大面积心跳中断时，Nacos 保护阈值可能保留旧健康状态，避免一次性清空实例表。若下游已真实宕机而未触发摘除，需要依靠客户端熔断与超时快速失败兜底，不能只迷信注册中心。',
+              tag: '容灾联动',
+              tagClass: 'text-[#B45309] bg-[#FFFBEB] border-[#FDE68A]',
+            },
+            {
+              title: '重试预算高于单一重试次数',
+              body: '网关、OpenFeign 与 SDK 各配 retry=2 会在抖动期叠加成 3×3×3=27 倍流量风暴。通常只在幂等读接口的最外层或单一明确归属层开启有限重试，并配合随机退避。',
+              tag: '防放大',
+              tagClass: 'text-[#B91C1C] bg-[#FEF2F2] border-[#FECACA]',
+            },
+            {
+              title: '配置变更与服务发现环境隔离',
+              body: '开发/测试/生产三套环境建议通过独立 Namespace 隔离注册表与配置，严禁靠人为改服务名后缀（如 order-svc-dev）混用同一命名空间，防止灰度或联调流量误打进生产。',
+              tag: '隔离基线',
+              tagClass: 'text-[#0F766E] bg-[#F0FDFA] border-[#99F6E4]',
+            },
+          ].map((card) => (
+            <div key={card.title} className="p-4 rounded-lg border border-[#E2E6EC] bg-[#F8FAFC]/50 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-bold text-[#0F172A] leading-snug">{card.title}</h3>
+                <span className={`shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded border ${card.tagClass}`}>
+                  {card.tag}
+                </span>
+              </div>
+              <p className="text-[#475569] leading-relaxed">{card.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <FollowUpPanel
         items={[
           {
