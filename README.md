@@ -1,6 +1,9 @@
-# Dancing Java · Java 经典面试题原理图解
+# Dancing Java · Java 经典 + 真实 JD 面试原理图解
 
-基于 **JDK 8** 规范构建的交互式动画与可视化教学平台。围绕 **高频经典面试题** 制定的第一版学习路线图已 **100% 全部上线（13 大交互模块 / 15 个核心问题）**，覆盖集合哈希、并发编程、线程池、JVM 运行时、MySQL B+ 树与 Redis 内核。
+基于 **JDK 8 / JDK 17 / JDK 21** 现代 Java 生态构建的交互式动画与可视化教学平台。**双轨学习路线图现已 100% 收官**：
+- **v1 经典基础版**：13 大交互模块 / 15 项高频内功题（集合哈希、并发编程、JVM 运行时、B+ 树与 Redis 内核）
+- **JD 缺口审计页**：结合 **Stack Overflow Developer Survey 2025**、**New Relic State of the Java Ecosystem 2024** 与国内大厂公开 JD 趋势做的缺口审计与大厂画像对照
+- **v2 真实 JD 缺口扩展版**：9 大工程与架构交互模块（MySQL MVCC/间隙锁、Redis 缓存灾难与双写一致性、Spring IoC 三级缓存与 Boot 3 自动装配、Kafka/RocketMQ 可靠性与零拷贝、Seata/TCC/事务消息、Nacos/Sentinel 治理、K8s 探针与优雅停机、Netty Reactor 与 Java 21 虚拟线程、Spring AI & RAG 检索增强流水线）
 
 > 仓库地址：[javaeer/dancing-java](https://github.com/javaeer/dancing-java)
 
@@ -127,7 +130,17 @@
         ├── JvmGcTriColorLab.tsx      # 专题十一：并发三色标记、漏标两条件与 SATB/增量更新
         ├── TreeMapRBTreeLab.tsx      # 专题十二：红黑树变色、LL 右旋、LR 双旋与 5 条不变量
         ├── ClassLoaderLab.tsx        # 专题十三：类加载双亲委派与 JDBC/Tomcat 打破场景
-        └── InterviewRoadmap.tsx      # 面试路线图：P0/P1/P2 分级地图与一键跳转
+        ├── JdInsightsLab.tsx         # JD 缺口审计：全球调研基准、国内大厂画像与覆盖率雷达
+        ├── MysqlMvccLab.tsx          # v2 专题十四：MySQL MVCC ReadView 版本链与间隙锁防幻读
+        ├── RedisCacheLab.tsx         # v2 专题十五：Redis 缓存穿透/击穿/雪崩与双写一致性
+        ├── SpringIocLab.tsx          # v2 专题十六：Spring IoC 三级缓存与 Boot 3 自动装配
+        ├── MqReliabilityLab.tsx      # v2 专题十七：Kafka/RocketMQ 可靠性四连击与零拷贝
+        ├── DistributedTxLab.tsx      # v2 专题十八：Seata AT、TCC 与 RocketMQ 半消息事务回查
+        ├── MicroserviceGovLab.tsx    # v2 专题十九：Nacos CP/AP 长轮询与 Sentinel 滑动窗口
+        ├── K8sGracefulLab.tsx        # v2 专题二十：K8s 探针分工、滚动发布与优雅停机防 502
+        ├── NettyVirtualThreadLab.tsx # v2 专题二十一：Netty Reactor 粘包拆包与 Java 21 虚拟线程
+        ├── SpringAiRagLab.tsx        # v2 专题二十二：Spring AI / LangChain4j 与 RAG 全链路
+        └── InterviewRoadmap.tsx      # 双轨面试路线图：v1 经典 + v2 JD 缺口一键跳转
 ```
 
 ---
@@ -149,11 +162,22 @@
 - [x] `volatile` 可见性、有序性与非原子性 JMM 演示（P1）
 - [x] `ThreadLocal` 弱引用 Key 内存泄漏机制（P1）
 
-### 阶段 03 & 04：JVM / 存储索引
+### 阶段 03 & 04：JVM / 存储索引（v1）
 - [x] MySQL InnoDB 为什么选 B+ 树？（P0）
 - [x] Redis 跳表与渐进式 rehash（P1）
 - [x] JVM 分代与 G1 / ZGC 三色标记算法（P1）
 - [x] 类加载双亲委派模型及打破场景（P1）
+
+### 阶段 05 – 08：真实 JD 缺口攻坚路线（v2 · 9 / 9 已全部上线）
+- [x] MySQL MVCC ReadView 版本链与间隙锁防幻读（P0）
+- [x] Redis 缓存穿透/击穿/雪崩与双写一致性（P0）
+- [x] Spring IoC 三级缓存解循环依赖与 Boot 3 自动装配（P0）
+- [x] Nacos 注册发现（CP/AP）与 Sentinel 滑动窗口限流（P1）
+- [x] Kafka / RocketMQ 防丢、幂等、顺序、积压与零拷贝（P0）
+- [x] Seata AT / TCC 与 RocketMQ 半消息事务回查（P1）
+- [x] Kubernetes 探针分工、滚动发布与优雅停机防 502（P1）
+- [x] Netty Reactor 粘包拆包与 Java 21 虚拟线程 Loom（P2）
+- [x] Java AI 工程化：Spring AI / LangChain4j 与 RAG 全链路（P2）
 
 ---
 

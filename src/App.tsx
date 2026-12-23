@@ -24,6 +24,16 @@ import { JvmGcTriColorLab } from './components/JvmGcTriColorLab';
 import { TreeMapRBTreeLab } from './components/TreeMapRBTreeLab';
 import { ClassLoaderLab } from './components/ClassLoaderLab';
 import { InterviewRoadmap } from './components/InterviewRoadmap';
+import { JdInsightsLab } from './components/JdInsightsLab';
+import { MysqlMvccLab } from './components/MysqlMvccLab';
+import { RedisCacheLab } from './components/RedisCacheLab';
+import { SpringIocLab } from './components/SpringIocLab';
+import { MqReliabilityLab } from './components/MqReliabilityLab';
+import { DistributedTxLab } from './components/DistributedTxLab';
+import { MicroserviceGovLab } from './components/MicroserviceGovLab';
+import { K8sGracefulLab } from './components/K8sGracefulLab';
+import { NettyVirtualThreadLab } from './components/NettyVirtualThreadLab';
+import { SpringAiRagLab } from './components/SpringAiRagLab';
 import {
   buildPutTrace,
   cloneMapState,
@@ -39,7 +49,57 @@ const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
   {
     id: 'roadmap',
     label: '面试路线图',
-    subtitle: '按 P0 / P1 / P2 频率组织的交互式学习地图',
+    subtitle: 'v1 经典闭环 · v2 真实 JD 缺口攻坚路线',
+  },
+  {
+    id: 'jd',
+    label: 'JD 缺口审计',
+    subtitle: '真实招聘趋势 · 全球调研基准 · 大厂画像对照',
+  },
+  {
+    id: 'mvcc',
+    label: 'MySQL MVCC & 锁',
+    subtitle: 'ReadView 版本链 · 间隙锁/临键锁防幻读',
+  },
+  {
+    id: 'rediscache',
+    label: 'Redis 缓存与一致性',
+    subtitle: '穿透/击穿/雪崩 · Cache Aside 双写竞态',
+  },
+  {
+    id: 'spring',
+    label: 'Spring IoC & Boot 3',
+    subtitle: '三级缓存解循环依赖 · 自动装配条件过滤',
+  },
+  {
+    id: 'mq',
+    label: 'Kafka / RocketMQ',
+    subtitle: '防丢/幂等/顺序/积压 · sendfile 零拷贝',
+  },
+  {
+    id: 'disttx',
+    label: '分布式事务',
+    subtitle: 'Seata AT · TCC · RocketMQ 半消息回查',
+  },
+  {
+    id: 'gov',
+    label: 'Nacos & Sentinel',
+    subtitle: 'CP/AP 长轮询 · LeapArray 滑动窗口限流',
+  },
+  {
+    id: 'k8s',
+    label: 'K8s 探针 & 优雅停机',
+    subtitle: 'preStop 摘流 · 防发布期 502 · 探针分工',
+  },
+  {
+    id: 'netty',
+    label: 'Netty & 虚拟线程',
+    subtitle: 'Reactor 粘包拆包 · JDK 21 Loom M:N',
+  },
+  {
+    id: 'ai',
+    label: 'Spring AI & RAG',
+    subtitle: 'Chunking · 余弦召回 · Rerank · 引用约束',
   },
   {
     id: 'hashmap',
@@ -299,7 +359,37 @@ export default function App() {
 
   const handleStartHeaderDemo = () => {
     if (activeTopic === 'roadmap') {
-      handleSwitchTopic('hashmap');
+      handleSwitchTopic('jd');
+    } else if (activeTopic === 'jd') {
+      const el = document.getElementById('jd-gap');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'mvcc') {
+      const el = document.getElementById('mvcc-readview');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'rediscache') {
+      const el = document.getElementById('redis-cache');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'spring') {
+      const el = document.getElementById('spring-cache');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'mq') {
+      const el = document.getElementById('mq-reliability');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'disttx') {
+      const el = document.getElementById('dist-tx');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'gov') {
+      const el = document.getElementById('gov-nacos');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'k8s') {
+      const el = document.getElementById('k8s-graceful');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'netty') {
+      const el = document.getElementById('netty-reactor');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'ai') {
+      const el = document.getElementById('spring-ai-rag');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (activeTopic === 'hashmap') {
       const el = document.getElementById('structure');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -420,6 +510,28 @@ export default function App() {
           <InterviewRoadmap onNavigateTopic={handleNavigateFromRoadmap} />
         )}
 
+        {activeTopic === 'jd' && (
+          <JdInsightsLab onNavigateTopic={handleNavigateFromRoadmap} />
+        )}
+
+        {activeTopic === 'mvcc' && <MysqlMvccLab />}
+
+        {activeTopic === 'rediscache' && <RedisCacheLab />}
+
+        {activeTopic === 'spring' && <SpringIocLab />}
+
+        {activeTopic === 'mq' && <MqReliabilityLab />}
+
+        {activeTopic === 'disttx' && <DistributedTxLab />}
+
+        {activeTopic === 'gov' && <MicroserviceGovLab />}
+
+        {activeTopic === 'k8s' && <K8sGracefulLab />}
+
+        {activeTopic === 'netty' && <NettyVirtualThreadLab />}
+
+        {activeTopic === 'ai' && <SpringAiRagLab />}
+
         {activeTopic === 'concurrent' && <ConcurrentHashMapLab />}
 
         {activeTopic === 'linked' && <LinkedHashMapLab />}
@@ -448,13 +560,13 @@ export default function App() {
       <footer className="border-t border-[#E2E6EC] bg-white">
         <div className="max-w-[1320px] mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-4 text-xs text-[#64748B]">
           <span>Dancing Java · Java 核心集合与并发原理交互图解</span>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {TOPICS.map((topic) => (
               <button
                 key={topic.id}
                 type="button"
                 onClick={() => handleSwitchTopic(topic.id)}
-                className={`cursor-pointer transition-colors ${
+                className={`cursor-pointer transition-colors whitespace-nowrap ${
                   activeTopic === topic.id
                     ? 'text-[#1D4ED8] font-semibold'
                     : 'hover:text-[#0F172A]'

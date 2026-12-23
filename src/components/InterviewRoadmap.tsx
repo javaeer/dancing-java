@@ -152,54 +152,164 @@ const ROADMAP_STAGES: RoadmapStage[] = [
   },
 ];
 
+const V2_JD_STAGES: RoadmapStage[] = [
+  {
+    stage: '阶段 05 · v2 第一波（已全部上线！）',
+    title: 'MySQL 事务与 Redis 缓存架构（补齐 90%+ JD 必考缺口）',
+    subtitle: 'v1 仅覆盖底层数据结构（B+ 树 / 跳表），真实 JD 更重事务并发隔离、慢 SQL 与缓存灾难治理。',
+    items: [
+      {
+        title: 'MySQL MVCC ReadView 版本链与间隙锁（Gap Lock）防幻读？',
+        priority: 'P0 必考',
+        summary: 'Undo Log 版本链、RC/RR 可见性算法、行锁/间隙锁/临键锁、EXPLAIN 慢 SQL 诊断。',
+        targetTopic: 'mvcc',
+        targetAnchor: 'mvcc-readview',
+      },
+      {
+        title: 'Redis 缓存穿透/击穿/雪崩与双写一致性（Cache Aside）？',
+        priority: 'P0 必考',
+        summary: '布隆过滤器防穿透、互斥锁/逻辑过期防击穿、先更新 DB 再删缓存竞态、Redisson 看门狗。',
+        targetTopic: 'rediscache',
+        targetAnchor: 'redis-cache',
+      },
+    ],
+  },
+  {
+    stage: '阶段 06 · v2 第一/二波（已全部上线！）',
+    title: 'Spring Boot 3 核心与微服务治理',
+    subtitle: 'Spring / Spring Boot 在真实 Java JD 中几乎全量出现，现已完成核心机制与治理闭环。',
+    items: [
+      {
+        title: 'Spring IoC 三级缓存解循环依赖与 Boot 3 自动装配机制？',
+        priority: 'P0 必考',
+        summary: 'Bean 生命周期、singletonObjects/earlySingletonObjects/singletonFactories、AutoConfiguration.imports。',
+        targetTopic: 'spring',
+        targetAnchor: 'spring-cache',
+      },
+      {
+        title: 'Nacos 注册发现（CP/AP）与 Sentinel 滑动窗口限流熔断？',
+        priority: 'P1 高频',
+        summary: '临时实例心跳与 Raft/Distro、配置长轮询、LeapArray 滑动窗口与慢调用比例熔断。',
+        targetTopic: 'gov',
+        targetAnchor: 'gov-nacos',
+      },
+    ],
+  },
+  {
+    stage: '阶段 07 · v2 第二波（已全部上线！）',
+    title: '消息队列与分布式事务（中高级交易/大厂核心分水岭）',
+    subtitle: '围绕真实电商/金融/外卖高并发链路，重点解决可靠性、幂等与跨库最终一致性。',
+    items: [
+      {
+        title: 'Kafka / RocketMQ 如何防丢、幂等、保序与应对消息积压？',
+        priority: 'P0 必考',
+        summary: 'ACK/刷盘确认、消费端幂等防重、分区路由保序、零拷贝 sendfile 与积压应急扩容。',
+        targetTopic: 'mq',
+        targetAnchor: 'mq-reliability',
+      },
+      {
+        title: '分布式事务 Seata AT / TCC 与 RocketMQ 半消息事务回查？',
+        priority: 'P1 高频',
+        summary: '两阶段提交与 undo_log 全局锁、TCC 空回滚/悬挂/幂等、本地消息表与最终一致性取舍。',
+        targetTopic: 'disttx',
+        targetAnchor: 'dist-tx',
+      },
+    ],
+  },
+  {
+    stage: '阶段 08 · v2 第三波（已全部上线！）',
+    title: '云原生 K8s、现代 Java 并发与 AI 工程化（2025-2026 溢价项）',
+    subtitle: '回应 Docker（71.1%）、K8s（28.5%）、Java 17/21 迁移与 Spring AI / RAG 招聘新风向。',
+    items: [
+      {
+        title: 'Kubernetes 探针（Liveness/Readiness）、滚动更新与优雅停机？',
+        priority: 'P1 高频',
+        summary: 'SIGTERM 摘流时序、避免发布期 502、Prometheus 指标与 JVM 容器内存限制。',
+        targetTopic: 'k8s',
+        targetAnchor: 'k8s-graceful',
+      },
+      {
+        title: 'Netty Reactor 线程模型、零拷贝与 Java 21 虚拟线程（Loom）？',
+        priority: 'P2 进阶',
+        summary: 'Boss/Worker EventLoop、TCP 粘包拆包帧解码、M:N 虚拟线程挂载与阻塞卸载对比。',
+        targetTopic: 'netty',
+        targetAnchor: 'netty-reactor',
+      },
+      {
+        title: 'Java AI 工程化：Spring AI / LangChain4j 与 RAG 全链路？',
+        priority: 'P2 进阶',
+        summary: '文档分块（Chunking）、Embedding 向量化、HNSW 相似检索、Rerank 与 Token 成本可观测。',
+        targetTopic: 'ai',
+        targetAnchor: 'spring-ai-rag',
+      },
+    ],
+  },
+];
+
 interface InterviewRoadmapProps {
   onNavigateTopic: (topic: TopicId, anchor?: string) => void;
 }
 
 export function InterviewRoadmap({ onNavigateTopic }: InterviewRoadmapProps) {
-  const allItems = ROADMAP_STAGES.flatMap((s) => s.items);
-  const completedCount = allItems.filter((i) => Boolean(i.targetTopic)).length;
-  const totalCount = allItems.length;
+  const allV1Items = ROADMAP_STAGES.flatMap((s) => s.items);
+  const completedV1Count = allV1Items.filter((i) => Boolean(i.targetTopic)).length;
+  const totalV1Count = allV1Items.length;
+
+  const allV2Items = V2_JD_STAGES.flatMap((s) => s.items);
+  const completedV2Count = allV2Items.filter((i) => Boolean(i.targetTopic)).length;
 
   return (
     <div id="roadmap" className="max-w-[1320px] mx-auto px-6 py-12">
       {/* Header */}
       <div className="max-w-3xl mb-8">
         <div className="text-xs font-medium text-[#64748B] mb-2">
-          经典 Java 面试题动画路线图
+          经典 + 真实 JD 双轨交互路线图
         </div>
         <h1 className="text-[clamp(1.9rem,3.4vw,2.9rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
-          按面试频率组织的交互式学习地图
+          按面试频率与真实 JD 缺口组织的扩展地图
         </h1>
-        <p className="mt-3 text-[15px] leading-[1.7] text-[#475569] max-w-[65ch]">
-          优先覆盖 P0 必考与 P1 高频题。每一项标有「进入动画」的知识点均可一键直达对应可交互实验，
-          无静态 PPT 堆砌。
+        <p className="mt-3 text-[15px] leading-[1.7] text-[#475569] max-w-[68ch]">
+          第一版（阶段 01–04）已完成经典内功 100% 闭环；经过对真实招聘需求与全球调研数据的审计，
+          我们新增了面向工程与分布式的第二版缺口攻坚路线（阶段 05–08）。
         </p>
       </div>
 
       {/* Progress Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 py-4 px-5 mb-10 bg-white border border-[#E2E6EC] rounded-lg">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 py-4 px-5 mb-10 bg-white border border-[#E2E6EC] rounded-lg">
         <div>
-          <div className="text-xs text-[#64748B]">已上线交互专题</div>
+          <div className="text-xs text-[#64748B]">v1 经典基础版</div>
           <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
-            13 大模块 / {completedCount} 个核心问题
+            100%（{completedV1Count} / {totalV1Count}）
           </div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">13 大交互模块已上线</div>
         </div>
         <div>
-          <div className="text-xs text-[#64748B]">整体路线进度</div>
+          <div className="text-xs text-[#64748B]">v2 JD 缺口扩展版</div>
+          <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
+            100%（{completedV2Count} / {allV2Items.length}）
+          </div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">三波 9 大 JD 缺口实验已全部收官</div>
+        </div>
+        <div>
+          <div className="text-xs text-[#64748B]">双轨总专题规划</div>
           <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
-            100%（{completedCount} / {totalCount}）
+            {totalV1Count + allV2Items.length} 项核心问题
           </div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">从开场八股贯通到生产架构</div>
         </div>
-        <div>
-          <div className="text-xs text-[#64748B]">当前状态</div>
-          <div className="mt-1 text-sm font-semibold text-[#0F766E]">
-            第一版经典面试地图已全部达成
-          </div>
+        <div className="flex items-center sm:justify-end">
+          <button
+            type="button"
+            onClick={() => onNavigateTopic('jd', 'jd-gap')}
+            className="px-3.5 py-2 rounded-md border border-[#1D4ED8] text-[#1D4ED8] hover:bg-[#1D4ED8] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+          >
+            查看 JD 缺口审计数据
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
-      {/* Stages */}
+      {/* V1 Stages */}
       <div className="space-y-8">
         {ROADMAP_STAGES.map((stage) => (
           <section
@@ -207,7 +317,7 @@ export function InterviewRoadmap({ onNavigateTopic }: InterviewRoadmapProps) {
             className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden"
           >
             <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
-              <div className="text-xs font-mono text-[#1D4ED8] font-medium">
+              <div className="text-xs font-mono text-[#0F766E] font-medium">
                 {stage.stage}
               </div>
               <h2 className="text-base font-bold text-[#0F172A] mt-0.5">{stage.title}</h2>
@@ -272,6 +382,95 @@ export function InterviewRoadmap({ onNavigateTopic }: InterviewRoadmapProps) {
             </div>
           </section>
         ))}
+      </div>
+
+      {/* V2 JD-Driven Expansion Section */}
+      <div id="roadmap-v2" className="mt-14 pt-10 border-t border-[#E2E6EC]">
+        <div className="max-w-3xl mb-6">
+          <div className="text-xs font-mono font-semibold text-[#B91C1C] mb-1">
+            v2 扩展规划 · 基于真实 JD 缺口审计排序
+          </div>
+          <h2 className="text-xl font-bold text-[#0F172A]">
+            从「八股底层」迈向「真实工程与架构现场」
+          </h2>
+          <p className="mt-2 text-sm text-[#475569] leading-relaxed">
+            下列 9 项专题严格按照「招聘 JD 高频度 × v1 覆盖盲区」排序，优先补齐数据库事务、缓存灾难、Spring 微服务、消息可靠性与云原生/AI 工程化。
+          </p>
+        </div>
+
+        <div className="space-y-8">
+          {V2_JD_STAGES.map((stage) => (
+            <section
+              key={stage.stage}
+              className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden"
+            >
+              <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
+                <div className="text-xs font-mono text-[#1D4ED8] font-medium">
+                  {stage.stage}
+                </div>
+                <h3 className="text-base font-bold text-[#0F172A] mt-0.5">{stage.title}</h3>
+                <p className="text-xs text-[#64748B] mt-1">{stage.subtitle}</p>
+              </div>
+
+              <div className="divide-y divide-[#E2E6EC]">
+                {stage.items.map((item) => {
+                  const isLive = Boolean(item.targetTopic);
+                  return (
+                    <div
+                      key={item.title}
+                      className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#F8FAFC]/60 transition-colors"
+                    >
+                      <div className="space-y-1 max-w-3xl">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+                          <span
+                            className={`font-semibold ${
+                              item.priority === 'P0 必考'
+                                ? 'text-[#B91C1C]'
+                                : item.priority === 'P1 高频'
+                                  ? 'text-[#B45309]'
+                                  : 'text-[#475569]'
+                            }`}
+                          >
+                            {item.priority}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          {isLive ? (
+                            <span className="inline-flex items-center gap-1 text-[#0F766E] font-medium">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              已上线
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[#64748B]">
+                              <Clock className="w-3.5 h-3.5" />
+                              JD 驱动规划中
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-sm font-semibold text-[#0F172A]">{item.title}</div>
+                        <div className="text-xs text-[#475569]">{item.summary}</div>
+                      </div>
+
+                      {isLive && item.targetTopic ? (
+                        <button
+                          type="button"
+                          onClick={() => onNavigateTopic(item.targetTopic!, item.targetAnchor)}
+                          className="shrink-0 self-start sm:self-center px-3.5 py-2 rounded-md border border-[#1D4ED8] text-[#1D4ED8] hover:bg-[#1D4ED8] hover:text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          进入动画
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <span className="shrink-0 self-start sm:self-center text-xs text-[#94A3B8] font-mono">
+                          待开发
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   );

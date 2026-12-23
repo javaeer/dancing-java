@@ -1,5 +1,15 @@
 export type TopicId =
   | 'roadmap'
+  | 'jd'
+  | 'mvcc'
+  | 'rediscache'
+  | 'spring'
+  | 'mq'
+  | 'disttx'
+  | 'gov'
+  | 'k8s'
+  | 'netty'
+  | 'ai'
   | 'hashmap'
   | 'concurrent'
   | 'linked'
@@ -21,7 +31,48 @@ interface NavLinkItem {
 
 const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
   roadmap: [
-    { href: '#roadmap', label: '面试地图' },
+    { href: '#roadmap', label: 'v1 经典路线' },
+    { href: '#roadmap-v2', label: 'v2 JD 缺口' },
+  ],
+  jd: [
+    { href: '#jd-overview', label: '审计结论' },
+    { href: '#jd-gap', label: '缺口矩阵' },
+    { href: '#jd-benchmarks', label: '调研基准' },
+    { href: '#jd-companies', label: '大厂画像' },
+  ],
+  mvcc: [
+    { href: '#mvcc-readview', label: 'ReadView 版本链' },
+    { href: '#mysql-gaplock', label: '间隙锁防幻读' },
+  ],
+  rediscache: [
+    { href: '#redis-cache', label: '三大灾难仿真' },
+    { href: '#redis-consistency', label: '双写一致性' },
+  ],
+  spring: [
+    { href: '#spring-cache', label: '三级缓存解环' },
+    { href: '#spring-boot3', label: 'Boot 3 自动装配' },
+  ],
+  mq: [
+    { href: '#mq-reliability', label: '防丢幂等积压' },
+    { href: '#mq-zerocopy', label: 'sendfile 零拷贝' },
+  ],
+  disttx: [
+    { href: '#dist-tx', label: 'AT / TCC / 半消息' },
+  ],
+  gov: [
+    { href: '#gov-nacos', label: 'Nacos CP/AP' },
+    { href: '#gov-sentinel', label: 'Sentinel 滑动窗口' },
+  ],
+  k8s: [
+    { href: '#k8s-graceful', label: '优雅停机与 502' },
+    { href: '#k8s-probes', label: '健康探针分工' },
+  ],
+  netty: [
+    { href: '#netty-reactor', label: 'Reactor 与粘包拆包' },
+    { href: '#java21-loom', label: 'Java 21 虚拟线程' },
+  ],
+  ai: [
+    { href: '#spring-ai-rag', label: 'RAG 检索与 Rerank' },
   ],
   hashmap: [
     { href: '#structure', label: '底层结构' },
