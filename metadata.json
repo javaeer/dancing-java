@@ -1,0 +1,6 @@
+{
+  "name": "HashMap 原理图解",
+  "description": "交互式动画深入讲解 Java HashMap 的底层结构（数组 + 链表 + 红黑树）、扰动函数、2 倍扩容高低位拆分机制，以及容量必须为 2 的幂的数学原理。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
