@@ -1,0 +1,764 @@
+export type DomainId =
+  | 'overview'
+  | 'core'
+  | 'middleware'
+  | 'distributed'
+  | 'ha'
+  | 'cloud';
+
+export type TopicId =
+  | 'home'
+  | 'roadmap'
+  | 'jd'
+  | 'quiz'
+  // core (12)
+  | 'hashmap'
+  | 'concurrent'
+  | 'linked'
+  | 'treemap'
+  | 'threadpool'
+  | 'aqs'
+  | 'sync'
+  | 'volatile'
+  | 'threadlocal'
+  | 'classloader'
+  | 'jvm'
+  | 'tcp'
+  // middleware (10)
+  | 'mysql'
+  | 'mvcc'
+  | 'mysqlengine'
+  | 'postgres'
+  | 'sharding'
+  | 'redis'
+  | 'rediscache'
+  | 'es'
+  | 'mq'
+  | 'olap'
+  // distributed (7)
+  | 'spring'
+  | 'springpitfalls'
+  | 'security'
+  | 'gov'
+  | 'distlock'
+  | 'disttx'
+  | 'ext'
+  // ha (6)
+  | 'seckill'
+  | 'multiregion'
+  | 'resilience'
+  | 'sysdesign'
+  | 'obs'
+  | 'capacity'
+  // cloud (4)
+  | 'k8s'
+  | 'netty'
+  | 'ai'
+  | 'mcp';
+
+export type DepthTier = 'flagship' | 'standard' | 'meta';
+
+export type CareerTrack = 'mid' | 'senior' | 'architect' | 'ai';
+
+export interface NavAnchor {
+  href: string;
+  label: string;
+}
+
+export interface TopicMeta {
+  id: TopicId;
+  domain: DomainId;
+  label: string;
+  shortLabel?: string;
+  subtitle: string;
+  keywords: string[];
+  depth: DepthTier;
+  readMinutes: number;
+  version: 'v1' | 'v2' | 'v3' | 'v4';
+  tracks: CareerTrack[];
+  anchors: NavAnchor[];
+}
+
+export const DOMAINS: Array<{ id: DomainId; label: string; shortLabel: string; desc: string }> = [
+  { id: 'overview', label: '总览 & 路线', shortLabel: '总览', desc: '全站地图、学习路径、真实 JD 缺口审计与模拟面试自测' },
+  { id: 'core', label: 'Java 内功与网络', shortLabel: '内功', desc: '集合框架、JUC 并发、JVM 底层与 TCP/HTTP/TLS 网络地基' },
+  { id: 'middleware', label: '数据库与中间件', shortLabel: '中间件', desc: 'MySQL/PostgreSQL、分库分表、Redis、ES、MQ 与实时 OLAP' },
+  { id: 'distributed', label: 'Spring 与分布式', shortLabel: '分布式', desc: 'Spring 内核与高频坑、OAuth 2.1 安全、治理、锁、事务与 SPI' },
+  { id: 'ha', label: '高并发与架构', shortLabel: '架构', desc: '百万秒杀、异地多活、过载保护、系统设计、可观测与容量评估' },
+  { id: 'cloud', label: '云原生 & AI', shortLabel: '云原生&AI', desc: 'K8s 优雅停机、Netty 与 Loom 虚拟线程、RAG 与 MCP Agent' },
+];
+
+export const TOPICS: TopicMeta[] = [
+  // Overview
+  {
+    id: 'home',
+    domain: 'overview',
+    label: '全站总览',
+    shortLabel: '总览',
+    subtitle: '40 个交互专题 · 6 大能力域 · 按岗位阶段推荐路径',
+    keywords: ['首页', '地图', '总览', '导航', 'home'],
+    depth: 'meta',
+    readMinutes: 3,
+    version: 'v4',
+    tracks: ['mid', 'senior', 'architect', 'ai'],
+    anchors: [
+      { href: '#hub-hero', label: '全站概览' },
+      { href: '#hub-tracks', label: '学习路径' },
+      { href: '#hub-domains', label: '能力域地图' },
+    ],
+  },
+  {
+    id: 'roadmap',
+    domain: 'overview',
+    label: '面试路线图',
+    subtitle: 'v1 经典 · v2 工程 · v3 专家 · v4 市场补齐全索引',
+    keywords: ['路线图', '面试', '清单', 'roadmap'],
+    depth: 'meta',
+    readMinutes: 5,
+    version: 'v4',
+    tracks: ['mid', 'senior', 'architect', 'ai'],
+    anchors: [
+      { href: '#roadmap', label: 'v1 经典路线' },
+      { href: '#roadmap-v2', label: 'v2 JD 工程' },
+      { href: '#roadmap-v3', label: 'v3/v4 专家与新缺口' },
+    ],
+  },
+  {
+    id: 'jd',
+    domain: 'overview',
+    label: 'JD 缺口审计',
+    subtitle: '诚实区分覆盖度与深度 · 2025–2026 市场基准',
+    keywords: ['jd', '招聘', '市场', '缺口', '调研', '大厂'],
+    depth: 'meta',
+    readMinutes: 6,
+    version: 'v4',
+    tracks: ['mid', 'senior', 'architect', 'ai'],
+    anchors: [
+      { href: '#jd-overview', label: '审计结论' },
+      { href: '#jd-gap', label: '覆盖 vs 深度矩阵' },
+      { href: '#jd-benchmarks', label: '调研基准' },
+      { href: '#jd-companies', label: '大厂画像' },
+    ],
+  },
+  {
+    id: 'quiz',
+    domain: 'overview',
+    label: '模拟面试自测',
+    subtitle: '高频追问速刷 · 错题本持久化 · 覆盖全站 6 大域',
+    keywords: ['刷题', '模拟面试', '自测', '错题本', 'quiz'],
+    depth: 'flagship',
+    readMinutes: 15,
+    version: 'v4',
+    tracks: ['mid', 'senior', 'architect', 'ai'],
+    anchors: [
+      { href: '#quiz-top', label: '自测题库' },
+      { href: '#quiz-mistakes', label: '错题复盘' },
+    ],
+  },
+
+  // Core (12)
+  {
+    id: 'hashmap',
+    domain: 'core',
+    label: 'HashMap',
+    subtitle: '结构 · 扰动 · 扩容 · 2 的幂 · 判等契约',
+    keywords: ['hashmap', '哈希', '红黑树', '扩容', 'equals', 'hashcode', '扰动'],
+    depth: 'flagship',
+    readMinutes: 25,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#structure', label: '底层结构' },
+      { href: '#perturbation', label: '扰动函数' },
+      { href: '#resize', label: '扩容机制' },
+      { href: '#power-of-two', label: '幂次论证' },
+      { href: '#equality', label: '判等契约' },
+    ],
+  },
+  {
+    id: 'concurrent',
+    domain: 'core',
+    label: 'ConcurrentHashMap',
+    subtitle: '并发事故 · CAS + sync · 协同扩容',
+    keywords: ['concurrenthashmap', 'chm', '并发', 'cas', '分段锁'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#chm-race', label: '并发事故' },
+      { href: '#chm-locks', label: '锁粒度演进' },
+      { href: '#chm-transfer', label: '协同扩容' },
+    ],
+  },
+  {
+    id: 'linked',
+    domain: 'core',
+    label: 'LinkedHashMap & LRU',
+    subtitle: '双层链表 · 访问顺序 · 缓存淘汰',
+    keywords: ['linkedhashmap', 'lru', '双向链表', 'fifo'],
+    depth: 'flagship',
+    readMinutes: 12,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#lhm-structure', label: '双重结构' },
+      { href: '#lhm-compare', label: '选型对比' },
+    ],
+  },
+  {
+    id: 'treemap',
+    domain: 'core',
+    label: 'TreeMap 红黑树',
+    subtitle: '变色 · 左旋 · 右旋 · 5 条不变量',
+    keywords: ['treemap', '红黑树', '左旋', '右旋', '平衡'],
+    depth: 'standard',
+    readMinutes: 12,
+    version: 'v1',
+    tracks: ['mid'],
+    anchors: [{ href: '#treemap-rbtree', label: '旋转与变色' }],
+  },
+  {
+    id: 'threadpool',
+    domain: 'core',
+    label: 'ThreadPoolExecutor',
+    subtitle: '调度顺序 · 拒绝策略 · 32 位 ctl 状态机',
+    keywords: ['threadpool', '线程池', 'ctl', '拒绝策略', 'oom'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v1',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#tp-flow', label: '调度流水线' },
+      { href: '#tp-states', label: 'ctl 状态机' },
+    ],
+  },
+  {
+    id: 'aqs',
+    domain: 'core',
+    label: 'AQS & ReentrantLock',
+    subtitle: 'CLH 同步队列 · 公平插队 · 可重入',
+    keywords: ['aqs', 'reentrantlock', 'clh', '公平锁', '非公平锁'],
+    depth: 'flagship',
+    readMinutes: 15,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [{ href: '#aqs-queue', label: 'CLH 同步队列' }],
+  },
+  {
+    id: 'sync',
+    domain: 'core',
+    label: 'synchronized 锁升级',
+    subtitle: '64 位 Mark Word · 偏向/轻量/重量级锁',
+    keywords: ['synchronized', 'mark word', '锁升级', '偏向锁', 'monitor'],
+    depth: 'flagship',
+    readMinutes: 14,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [{ href: '#sync-upgrade', label: 'Mark Word 升级' }],
+  },
+  {
+    id: 'volatile',
+    domain: 'core',
+    label: 'volatile & JMM',
+    subtitle: '可见性 · 非原子性 · DCL 指令重排',
+    keywords: ['volatile', 'jmm', 'mesi', 'dcl', '指令重排'],
+    depth: 'flagship',
+    readMinutes: 14,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#volatile-vis', label: 'JMM 可见性' },
+      { href: '#volatile-atomic', label: '非原子性' },
+    ],
+  },
+  {
+    id: 'threadlocal',
+    domain: 'core',
+    label: 'ThreadLocal',
+    subtitle: '弱引用 Key · 内存泄漏 · remove 范式',
+    keywords: ['threadlocal', '弱引用', '内存泄漏'],
+    depth: 'flagship',
+    readMinutes: 12,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [{ href: '#tl-leak', label: '引用链与泄漏' }],
+  },
+  {
+    id: 'classloader',
+    domain: 'core',
+    label: '双亲委派模型',
+    subtitle: '防篡改 · JDBC TCCL · Tomcat 隔离',
+    keywords: ['classloader', '双亲委派', 'tomcat', 'jdbc', '类加载'],
+    depth: 'standard',
+    readMinutes: 10,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [{ href: '#jvm-classloader', label: '双亲委派' }],
+  },
+  {
+    id: 'jvm',
+    domain: 'core',
+    label: 'JVM 三色标记',
+    subtitle: '漏标两条件 · G1 SATB · ZGC 读屏障',
+    keywords: ['jvm', 'gc', 'g1', 'zgc', '三色标记', 'satb', 'stw'],
+    depth: 'standard',
+    readMinutes: 14,
+    version: 'v1',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [{ href: '#gc-tricolor', label: '三色标记与漏标' }],
+  },
+  {
+    id: 'tcp',
+    domain: 'core',
+    label: 'TCP / HTTP/2 / TLS 1.3',
+    subtitle: '握手挥手 · TIME_WAIT · 拥塞控制 · 多路复用',
+    keywords: ['tcp', 'http2', 'tls', 'https', 'time_wait', '三次握手', '四次挥手', '拥塞控制'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v4',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#tcp-handshake', label: '握手与挥手状态机' },
+      { href: '#tcp-tls-http2', label: 'TLS 1.3 与 HTTP/2' },
+    ],
+  },
+
+  // Middleware (10)
+  {
+    id: 'mysql',
+    domain: 'middleware',
+    label: 'MySQL B+ 树',
+    subtitle: '磁盘页 I/O · 叶子链表 · 聚簇回表',
+    keywords: ['mysql', 'b+树', '索引', '回表', '聚簇索引'],
+    depth: 'standard',
+    readMinutes: 12,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#mysql-io', label: '磁盘 I/O 对比' },
+      { href: '#mysql-bplus', label: '查询与回表' },
+    ],
+  },
+  {
+    id: 'mvcc',
+    domain: 'middleware',
+    label: 'MySQL MVCC & 锁',
+    subtitle: 'ReadView 版本链 · 间隙锁/临键锁防幻读',
+    keywords: ['mvcc', 'readview', '间隙锁', 'next-key', '幻读', 'undo'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v2',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#mvcc-readview', label: 'ReadView 版本链' },
+      { href: '#mysql-gaplock', label: '间隙锁防幻读' },
+    ],
+  },
+  {
+    id: 'mysqlengine',
+    domain: 'middleware',
+    label: 'MySQL 2PC & 缓冲池',
+    subtitle: '崩溃恢复 2PC 状态机 · Buffer Pool 冷热 LRU',
+    keywords: ['redo', 'binlog', '2pc', '两阶段提交', 'buffer pool', 'lru', 'crash recovery'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v3',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#mysql-2pc', label: 'Redo/Binlog 崩溃恢复' },
+      { href: '#mysql-bufferpool', label: 'Buffer Pool 冷热 LRU' },
+    ],
+  },
+  {
+    id: 'postgres',
+    domain: 'middleware',
+    label: 'PostgreSQL & pgvector',
+    subtitle: 'ctid/VACUUM vs MySQL Undo · GIN · HNSW 向量',
+    keywords: ['postgresql', 'postgres', 'pgvector', 'vacuum', 'ctid', 'gin', 'hnsw', '向量'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v4',
+    tracks: ['senior', 'architect', 'ai'],
+    anchors: [
+      { href: '#pg-mvcc', label: 'MVCC & VACUUM 对比' },
+      { href: '#pg-hnsw', label: 'pgvector HNSW 索引' },
+    ],
+  },
+  {
+    id: 'sharding',
+    domain: 'middleware',
+    label: 'ShardingSphere 分片',
+    subtitle: '基因法位对齐 · Snowflake 64 位 · 双写平滑迁移',
+    keywords: ['sharding', '分库分表', '基因法', 'snowflake', '雪花算法', '时钟回拨', '双写迁移'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v3',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#sharding-gene', label: '基因法路由' },
+      { href: '#sharding-snowflake', label: 'Snowflake 64 位' },
+      { href: '#sharding-migrate', label: '平滑双写迁移' },
+    ],
+  },
+  {
+    id: 'redis',
+    domain: 'middleware',
+    label: 'Redis 跳表 & Rehash',
+    subtitle: 'ZSet 多层跳表 · ht[0]/ht[1] 渐进迁移',
+    keywords: ['redis', '跳表', 'skiplist', 'zset', 'rehash'],
+    depth: 'flagship',
+    readMinutes: 14,
+    version: 'v1',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#redis-skiplist', label: '跳表搜索' },
+      { href: '#redis-rehash', label: '渐进式 rehash' },
+    ],
+  },
+  {
+    id: 'rediscache',
+    domain: 'middleware',
+    label: 'Redis 缓存与一致性',
+    subtitle: '穿透/击穿/雪崩 · Cache Aside 双写竞态',
+    keywords: ['redis', '缓存穿透', '缓存击穿', '缓存雪崩', '双写一致性', '布隆过滤器'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v2',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#redis-cache', label: '三大灾难仿真' },
+      { href: '#redis-consistency', label: '双写一致性' },
+    ],
+  },
+  {
+    id: 'es',
+    domain: 'middleware',
+    label: 'Elasticsearch 内核',
+    subtitle: '倒排索引 · NRT Refresh/Flush · 深分页',
+    keywords: ['elasticsearch', 'es', '倒排索引', 'nrt', 'refresh', 'search_after', '深分页'],
+    depth: 'standard',
+    readMinutes: 14,
+    version: 'v3',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#es-inverted', label: '倒排索引' },
+      { href: '#es-nrt', label: '准实时 NRT' },
+    ],
+  },
+  {
+    id: 'mq',
+    domain: 'middleware',
+    label: 'Kafka / RocketMQ',
+    subtitle: '防丢/幂等/顺序/积压 · sendfile 零拷贝',
+    keywords: ['kafka', 'rocketmq', 'mq', '零拷贝', 'sendfile', '积压', '幂等', '顺序消息'],
+    depth: 'standard',
+    readMinutes: 15,
+    version: 'v2',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#mq-reliability', label: '防丢幂等积压' },
+      { href: '#mq-zerocopy', label: 'sendfile 零拷贝' },
+    ],
+  },
+  {
+    id: 'olap',
+    domain: 'middleware',
+    label: '实时数据 CDC / Flink / CK',
+    subtitle: 'Binlog → Kafka → Flink Watermark → ClickHouse',
+    keywords: ['cdc', 'flink', 'clickhouse', 'olap', 'watermark', 'checkpoint', 'mergetree', '实时数仓'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v4',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#olap-pipeline', label: '实时链路拓扑' },
+      { href: '#olap-watermark', label: 'Flink 水位线窗口' },
+      { href: '#olap-ck', label: 'ClickHouse 列式存储' },
+    ],
+  },
+
+  // Distributed (7)
+  {
+    id: 'spring',
+    domain: 'distributed',
+    label: 'Spring IoC & Boot 3',
+    subtitle: '三级缓存解循环依赖 · 自动装配条件过滤',
+    keywords: ['spring', 'ioc', '循环依赖', '三级缓存', 'springboot', '自动装配'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v2',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#spring-cache', label: '三级缓存解环' },
+      { href: '#spring-boot3', label: 'Boot 3 自动装配' },
+    ],
+  },
+  {
+    id: 'springpitfalls',
+    domain: 'distributed',
+    label: 'Spring 事务与连接池坑',
+    subtitle: '@Transactional 7 大失效 · HikariCP 泄漏仿真',
+    keywords: ['transactional', '事务失效', 'hikaricp', '连接池', 'aop', '自调用', 'spring坑'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v4',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#tx-pitfalls', label: '@Transactional 失效沙盘' },
+      { href: '#hikari-pool', label: 'HikariCP 连接池参数' },
+    ],
+  },
+  {
+    id: 'security',
+    domain: 'distributed',
+    label: 'Security & OAuth 2.1',
+    subtitle: 'FilterChain · PKCE · JWT 轮换 · 防重放/越权',
+    keywords: ['security', 'oauth', 'oauth2.1', 'pkce', 'jwt', 'rbac', 'owasp', '鉴权', '越权'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v4',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#sec-pkce', label: 'OAuth 2.1 + PKCE 时序' },
+      { href: '#sec-jwt', label: 'JWT 轮换与防重放' },
+    ],
+  },
+  {
+    id: 'gov',
+    domain: 'distributed',
+    label: 'Nacos & Sentinel',
+    subtitle: 'CP/AP 长轮询 · LeapArray 滑动窗口限流',
+    keywords: ['nacos', 'sentinel', '注册中心', '限流', '滑动窗口', '微服务'],
+    depth: 'standard',
+    readMinutes: 14,
+    version: 'v2',
+    tracks: ['mid', 'senior'],
+    anchors: [
+      { href: '#gov-nacos', label: 'Nacos CP/AP' },
+      { href: '#gov-sentinel', label: 'Sentinel 滑动窗口' },
+    ],
+  },
+  {
+    id: 'distlock',
+    domain: 'distributed',
+    label: 'Redisson & ZK/Etcd',
+    subtitle: '看门狗续期时间轴 · 主从切换丢锁 · Fencing Token',
+    keywords: ['redisson', '分布式锁', 'watchdog', '看门狗', 'redlock', 'zookeeper', 'etcd', 'fencing'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v3',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#dist-lock-timeline', label: '看门狗与丢锁反例' },
+      { href: '#dist-lock-compare', label: 'AP vs CP 对比' },
+    ],
+  },
+  {
+    id: 'disttx',
+    domain: 'distributed',
+    label: '分布式事务',
+    subtitle: 'Seata AT · TCC · RocketMQ 半消息回查',
+    keywords: ['seata', 'at', 'tcc', '分布式事务', '半消息', 'saga'],
+    depth: 'standard',
+    readMinutes: 14,
+    version: 'v2',
+    tracks: ['senior', 'architect'],
+    anchors: [{ href: '#dist-tx', label: 'AT / TCC / 半消息' }],
+  },
+  {
+    id: 'ext',
+    domain: 'distributed',
+    label: '可扩展架构 & Dubbo',
+    subtitle: 'SPI 扩展点 · 订单状态机 · 一致性哈希虚拟节点',
+    keywords: ['dubbo', 'spi', '状态机', '一致性哈希', '虚拟节点', '可扩展', '策略模式'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v3',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#ext-spi', label: 'SPI 与状态机' },
+      { href: '#ext-hash', label: '一致性哈希环' },
+    ],
+  },
+
+  // HA (6)
+  {
+    id: 'seckill',
+    domain: 'ha',
+    label: '百万秒杀全链路',
+    subtitle: '6 层漏斗实时流 · 超卖/少卖反例 · 分段库存',
+    keywords: ['秒杀', '高并发', '漏斗', 'lua', '超卖', '少卖', '分段库存'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v3',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#seckill-funnel', label: '6 层漏斗动画' },
+      { href: '#seckill-stock', label: '分段库存与 Lua' },
+    ],
+  },
+  {
+    id: 'multiregion',
+    domain: 'ha',
+    label: '异地多活单元化',
+    subtitle: 'Cell 拓扑 SVG · 断网防脑裂状态机 · 切流演练',
+    keywords: ['异地多活', '单元化', 'cell', 'rto', 'rpo', '防脑裂', '容灾'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v3',
+    tracks: ['architect'],
+    anchors: [
+      { href: '#ha-multi-region', label: '多活拓扑与切流' },
+      { href: '#ha-failover-steps', label: '断网演练时序' },
+    ],
+  },
+  {
+    id: 'resilience',
+    domain: 'ha',
+    label: '舱壁与 BBR 保护',
+    subtitle: '雪崩隔离 · BBR 准入曲线 · 熔断器三态机',
+    keywords: ['舱壁', 'bulkhead', 'bbr', '过载保护', '熔断', '雪崩', '降级'],
+    depth: 'flagship',
+    readMinutes: 15,
+    version: 'v3',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#ha-bulkhead', label: '舱壁隔舱仿真' },
+      { href: '#ha-bbr', label: 'BBR 自适应准入' },
+    ],
+  },
+  {
+    id: 'sysdesign',
+    domain: 'ha',
+    label: '经典业务系统设计',
+    subtitle: 'IM 读/写扩散 · Feed 推拉结合 · 时间轮延迟队列',
+    keywords: ['系统设计', 'im', 'feed', '推拉结合', '时间轮', 'hashedwheeltimer', '短链'],
+    depth: 'flagship',
+    readMinutes: 20,
+    version: 'v4',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#sd-im', label: 'IM 读/写扩散' },
+      { href: '#sd-feed', label: 'Feed 推拉结合' },
+      { href: '#sd-wheel', label: '时间轮延迟队列' },
+    ],
+  },
+  {
+    id: 'obs',
+    domain: 'ha',
+    label: '可观测性排障沙盘',
+    subtitle: '告警 → Trace 瀑布图 → 火焰图 / Arthas 定位',
+    keywords: ['opentelemetry', 'trace', '可观测', 'arthas', '火焰图', 'full gc', 'cpu 100', 'p99'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v3',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#obs-trace', label: 'Trace 瀑布图' },
+      { href: '#obs-arthas', label: 'Arthas 与火焰图' },
+    ],
+  },
+  {
+    id: 'capacity',
+    domain: 'ha',
+    label: '容量评估计算器',
+    subtitle: 'Little 法则 · 压测拐点曲线 · 成本与冗余估算',
+    keywords: ['容量', 'little', '利特尔法则', 'qps', 'pod', '线程池', '压测'],
+    depth: 'flagship',
+    readMinutes: 12,
+    version: 'v3',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#capacity-calc', label: '互动计算器' },
+      { href: '#capacity-curve', label: '延迟拐点曲线' },
+    ],
+  },
+
+  // Cloud & AI (4)
+  {
+    id: 'k8s',
+    domain: 'cloud',
+    label: 'K8s 探针 & 优雅停机',
+    subtitle: 'preStop 摘流 · 防发布期 502 · 探针分工',
+    keywords: ['k8s', 'kubernetes', '探针', 'prestop', '优雅停机', '502', 'docker'],
+    depth: 'standard',
+    readMinutes: 14,
+    version: 'v2',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#k8s-graceful', label: '优雅停机与 502' },
+      { href: '#k8s-probes', label: '健康探针分工' },
+    ],
+  },
+  {
+    id: 'netty',
+    domain: 'cloud',
+    label: 'Netty & 虚拟线程',
+    subtitle: 'Reactor 粘包拆包 · JDK 21 Loom M:N',
+    keywords: ['netty', 'reactor', '粘包', '虚拟线程', 'loom', 'java21', 'epoll'],
+    depth: 'standard',
+    readMinutes: 14,
+    version: 'v2',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#netty-reactor', label: 'Reactor 与粘包拆包' },
+      { href: '#java21-loom', label: 'Java 21 虚拟线程' },
+    ],
+  },
+  {
+    id: 'ai',
+    domain: 'cloud',
+    label: 'Spring AI & RAG',
+    subtitle: 'Chunking · 余弦召回 · Rerank · 引用约束',
+    keywords: ['spring ai', 'rag', '向量', 'rerank', 'chunking', 'langchain4j'],
+    depth: 'standard',
+    readMinutes: 14,
+    version: 'v2',
+    tracks: ['ai', 'senior'],
+    anchors: [{ href: '#spring-ai-rag', label: 'RAG 检索与 Rerank' }],
+  },
+  {
+    id: 'mcp',
+    domain: 'cloud',
+    label: 'MCP & Agent 工作流',
+    subtitle: '协议交互时序 · Tool Calling · Token 预算与背压',
+    keywords: ['mcp', 'agent', 'tool calling', 'function calling', 'sse', 'token', 'llm', 'ai'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v4',
+    tracks: ['ai', 'senior', 'architect'],
+    anchors: [
+      { href: '#mcp-flow', label: 'MCP 协议时序' },
+      { href: '#mcp-budget', label: 'Token 预算与 SSE' },
+    ],
+  },
+];
+
+export const TOPIC_MAP: Record<TopicId, TopicMeta> = TOPICS.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<TopicId, TopicMeta>
+);
+
+export const STUDY_TOPICS = TOPICS.filter((t) => t.domain !== 'overview');
+
+export function getPrevNextTopic(topicId: TopicId): {
+  prev: TopicMeta | null;
+  next: TopicMeta | null;
+} {
+  const idx = STUDY_TOPICS.findIndex((t) => t.id === topicId);
+  if (idx === -1) {
+    return { prev: null, next: STUDY_TOPICS[0] ?? null };
+  }
+  return {
+    prev: idx > 0 ? STUDY_TOPICS[idx - 1] : null,
+    next: idx < STUDY_TOPICS.length - 1 ? STUDY_TOPICS[idx + 1] : null,
+  };
+}
+
+export function isValidTopicId(value: string): value is TopicId {
+  return value in TOPIC_MAP;
+}

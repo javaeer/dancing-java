@@ -1,230 +1,234 @@
 import { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { CodeSnippet, FollowUpPanel, LabHero } from './lab/LabKit';
 
-type CrashPoint = 'before_prepare' | 'after_prepare' | 'after_binlog';
-type LruMode = 'naive' | 'innodb';
+type CrashPoint = 'after_prepare' | 'after_binlog' | 'after_commit';
 
-const CRASH_SPECS: Record<
+const CRASH_CASES: Record<
   CrashPoint,
   {
     label: string;
-    redoState: string;
-    binlogState: string;
-    recoveryAction: string;
-    masterReplicaResult: string;
-    note: string;
+    redo: string;
+    binlog: string;
+    verdict: string;
+    detail: string;
+    safe: boolean;
   }
 > = {
-  before_prepare: {
-    label: 'A. Redo 写入前崩溃',
-    redoState: '无完整记录',
-    binlogState: '未写入',
-    recoveryAction: '直接丢弃，事务回滚',
-    masterReplicaResult: '主库无此事务 · 从库无此事务（严格一致）',
-    note: '两份日志都没有落下，重启后事务自然回滚。',
-  },
   after_prepare: {
-    label: 'B. Redo Prepare 后、Binlog 前崩溃',
-    redoState: 'PREPARE 状态（带 XID）',
-    binlogState: '缺失（未写入成功）',
-    recoveryAction: '按 XID 查 Binlog 发现缺失 → 回滚事务！',
-    masterReplicaResult: '主库回滚 · 从库未同步（严格一致）',
-    note: '为什么只看 Redo 不行？如果此刻强行提交主库，Binlog 却丢了，从库会永久少这一条数据！',
+    label: '崩点 A：Redo Prepare 后、写 Binlog 前宕机',
+    redo: 'PREPARE（有 XID=101）',
+    binlog: '缺失（尚未落盘）',
+    verdict: '自动回滚（ROLLBACK）',
+    detail: '重启扫描 Redo 发现 XID=101 处于 PREPARE 状态，再去 Binlog 查不到对应 XID，说明事务未成功持久化，直接回滚！主库与从库均无此数据，完全一致。',
+    safe: true,
   },
   after_binlog: {
-    label: 'C. Binlog 落盘后、Redo Commit 前崩溃',
-    redoState: 'PREPARE 状态（带 XID）',
-    binlogState: '已完整落盘（带相同 XID）',
-    recoveryAction: '按 XID 校验 Binlog 完整 → 自动提交事务！',
-    masterReplicaResult: '主库提交 · 从库同步提交（严格一致）',
-    note: '只要 Binlog 已经完整写出（即使 Redo 还是 PREPARE 没改成 COMMIT），重启恢复仍会自动提交，确保主从绝对一致。',
+    label: '崩点 B：写完 Binlog 后、Redo Commit 前宕机',
+    redo: 'PREPARE（有 XID=101）',
+    binlog: '完整存在（有 XID=101）',
+    verdict: '自动补提交（COMMIT）',
+    detail: '重启发现 Redo 处于 PREPARE 且 Binlog 中已经完整记录了 XID=101，说明从库随时可能已经拉走这条 Binlog！MySQL 主动补提交该事务，确保主从绝对一致。',
+    safe: true,
+  },
+  after_commit: {
+    label: '崩点 C：Redo Commit 完成后宕机',
+    redo: 'COMMIT（已完成）',
+    binlog: '完整存在（有 XID=101）',
+    verdict: '已提交（无需处理）',
+    detail: 'Redo 与 Binlog 均已落盘提交，事务 100% 持久化成功。',
+    safe: true,
   },
 };
 
 export function MysqlEngineLab() {
   const [crashPoint, setCrashPoint] = useState<CrashPoint>('after_binlog');
-  const [lruMode, setLruMode] = useState<LruMode>('innodb');
-  const [fullScanTriggered, setFullScanTriggered] = useState(true);
+  const [youngList, setYoungList] = useState<string[]>(['P1(热)', 'P2(热)', 'P3(热)', 'P4(热)']);
+  const [oldList, setOldList] = useState<string[]>(['P9', 'P10', 'P11', 'P12']);
+  const [scanMsg, setScanMsg] = useState('点击下方按钮体验 MySQL 改良版 LRU 如何防止全表扫描冲垮热点页！');
 
-  const crash = CRASH_SPECS[crashPoint];
+  const cc = CRASH_CASES[crashPoint];
 
-  const youngPages =
-    lruMode === 'innodb'
-      ? ['热页 P1 (orders)', '热页 P2 (users)', '热页 P3 (sku)', '热页 P4 (pay)', '热页 P5 (config)']
-      : fullScanTriggered
-        ? ['扫表 S99', '扫表 S98', '扫表 S97', '扫表 S96', '扫表 S95']
-        : ['热页 P1 (orders)', '热页 P2 (users)', '热页 P3 (sku)', '热页 P4 (pay)', '热页 P5 (config)'];
+  const simulateHotHit = () => {
+    setYoungList(['P2(热)', 'P1(热)', 'P3(热)', 'P4(热)']);
+    setScanMsg('热点页 P2 再次被访问，直接挪回 Young 区头部，命中率保持极高。');
+  };
 
-  const oldPages =
-    lruMode === 'innodb'
-      ? fullScanTriggered
-        ? ['扫表 S99 (停留<1s)', '扫表 S98 (停留<1s)', '扫表 S97 (即将淘汰)']
-        : ['温页 W1', '温页 W2', '温页 W3']
-      : fullScanTriggered
-        ? ['扫表 S94', '热页 P1 (濒临挤出!)', '热页 P2 (已淘汰!)']
-        : ['温页 W1', '温页 W2', '温页 W3'];
+  const simulateFullScan = () => {
+    setOldList(['S_99(冷)', 'S_98(冷)', 'S_97(冷)', 'S_96(冷)']);
+    setScanMsg(
+      '全表扫描一口气读取大量冷页：所有新页先进入 Old 区头部（5/8 与 3/8 midpoint 分界）；若 1 秒内无二次访问（innodb_old_blocks_time=1000ms），它们只在 Old 区相互挤出，Young 区 4 个热点页毫发无损！'
+    );
+  };
+
+  const resetPool = () => {
+    setYoungList(['P1(热)', 'P2(热)', 'P3(热)', 'P4(热)']);
+    setOldList(['P9', 'P10', 'P11', 'P12']);
+    setScanMsg('Buffer Pool 已复位为初始状态。');
+  };
 
   return (
-    <div id="mysql-2pc" className="max-w-[1320px] mx-auto px-6 py-12 space-y-12">
-      <section className="max-w-4xl">
-        <div className="text-xs font-medium text-[#64748B] mb-2">
-          v3 专家第一波 · MySQL 生产内核补完
-        </div>
-        <h1 className="text-[clamp(1.9rem,3.4vw,2.8rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
-          Redo / Binlog 两阶段提交与 Buffer Pool 冷热 LRU
-        </h1>
-        <p className="mt-3 text-[15px] leading-[1.7] text-[#475569] max-w-[68ch]">
-          在大型交易库中，除了索引和 MVCC，最能区分资深工程师的两个内核追问是：
-          <strong>崩溃重启时 MySQL 如何靠 2PC 保证本地表与主从复制不裂脑？</strong>
-          以及 <strong>一次全表扫描为什么不会把热数据缓冲池打穿？</strong>
-        </p>
-      </section>
+    <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
+      <LabHero
+        id="mysql-2pc"
+        eyebrow="v3 专家架构 · MySQL InnoDB 存储引擎内核"
+        title="Redo / Binlog 两阶段提交（2PC）与 Buffer Pool 冷热 LRU"
+        description={
+          <>
+            MySQL 更新一行数据时同时写 InnoDB 的 <span className="font-mono text-[#0F172A]">redo log</span> 与 Server 层的{' '}
+            <span className="font-mono text-[#0F172A]">binlog</span>。亲手切换三大崩溃时机验证崩溃恢复决策，再模拟一次全表扫描看 Buffer Pool 如何保护热数据。
+          </>
+        }
+      />
 
       {/* Lab 1: 2PC Crash Recovery */}
-      <section className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 01 · WAL + Binlog 内部两阶段提交</div>
-            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
-              选择宕机崩溃点，观察 InnoDB 重启恢复决策
-            </h2>
-          </div>
+      <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
+          <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 01 · 崩溃恢复决策矩阵</div>
+          <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+            模拟在 2PC 任意一刻掉电重启，InnoDB 如何决定提交还是回滚
+          </h2>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E6EC]/60 rounded-md">
-            {(Object.keys(CRASH_SPECS) as CrashPoint[]).map((k) => (
+        <div className="p-4 sm:p-6 space-y-5 canvas-grid">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(Object.keys(CRASH_CASES) as CrashPoint[]).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setCrashPoint(k)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-colors ${
-                  crashPoint === k ? 'bg-white text-[#1D4ED8] shadow-xs' : 'text-[#475569] hover:text-[#0F172A]'
+                className={`text-left p-3.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                  crashPoint === k
+                    ? 'border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8] font-semibold'
+                    : 'border-[#E2E6EC] bg-white text-[#475569] hover:border-[#CBD5E1]'
                 }`}
               >
-                {CRASH_SPECS[k].label}
+                {CRASH_CASES[k].label}
               </button>
             ))}
           </div>
-        </div>
 
-        <div className="p-6 space-y-5 canvas-grid">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div className="bg-white border border-[#E2E6EC] rounded-md p-4 space-y-1">
-              <div className="font-mono font-semibold text-[#1D4ED8]">Redo Log 状态（物理页日志）</div>
-              <div className="text-sm font-bold text-[#0F172A]">{crash.redoState}</div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
+              <div className="text-[#64748B]">Redo Log 状态</div>
+              <div className="mt-1 font-mono font-bold text-[#0F172A]">{cc.redo}</div>
             </div>
-            <div className="bg-white border border-[#E2E6EC] rounded-md p-4 space-y-1">
-              <div className="font-mono font-semibold text-[#B45309]">Binlog 状态（逻辑归档日志）</div>
-              <div className="text-sm font-bold text-[#0F172A]">{crash.binlogState}</div>
+            <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
+              <div className="text-[#64748B]">Binlog 状态</div>
+              <div className="mt-1 font-mono font-bold text-[#0F172A]">{cc.binlog}</div>
             </div>
-            <div className="bg-[#F0FDFA] border border-[#99F6E4] rounded-md p-4 space-y-1">
-              <div className="font-mono font-semibold text-[#0F766E]">重启恢复裁决</div>
-              <div className="text-sm font-bold text-[#0F766E]">{crash.recoveryAction}</div>
+            <div className="bg-[#F0FDFA] border border-[#99F6E4] rounded-lg p-4">
+              <div className="text-[#0F766E]">重启恢复结论</div>
+              <div className="mt-1 font-bold text-[#0F766E] inline-flex items-center gap-1">
+                {cc.safe ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                {cc.verdict}
+              </div>
             </div>
           </div>
 
-          <div className="bg-white border border-[#E2E6EC] rounded-md p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="text-[#334155] leading-relaxed">
-              <strong className="text-[#0F172A]">设计精妙点：</strong>
-              {crash.note}
-            </div>
-            <div className="shrink-0 inline-flex items-center gap-1.5 font-semibold text-[#0F766E]">
-              <ShieldCheck className="w-4 h-4" />
-              {crash.masterReplicaResult}
-            </div>
+          <div className="bg-white border border-[#E2E6EC] rounded-lg p-4 text-xs sm:text-[13px] text-[#334155] leading-relaxed">
+            {cc.detail}
           </div>
         </div>
       </section>
 
-      {/* Lab 2: Buffer Pool LRU */}
-      <section id="mysql-bufferpool" className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Lab 2: Buffer Pool Midpoint LRU */}
+      <section id="mysql-bufferpool" className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 02 · Buffer Pool 抗全表扫描污染</div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 02 · Buffer Pool 改良冷热 LRU（5/8 Young + 3/8 Old）</div>
             <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
-              Young 区（5/8 热页）vs Old 区（3/8 新加载冷页）
+              为什么一次全表扫描不会把业务热点页全挤出内存？
             </h2>
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1 p-1 bg-[#E2E6EC]/60 rounded-md">
-              <button
-                type="button"
-                onClick={() => setLruMode('naive')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-colors ${
-                  lruMode === 'naive' ? 'bg-white text-[#B91C1C] shadow-xs' : 'text-[#475569]'
-                }`}
-              >
-                普通 LRU（易被冲垮）
-              </button>
-              <button
-                type="button"
-                onClick={() => setLruMode('innodb')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-colors ${
-                  lruMode === 'innodb' ? 'bg-white text-[#0F766E] shadow-xs' : 'text-[#475569]'
-                }`}
-              >
-                InnoDB 冷热分离 LRU
-              </button>
-            </div>
-
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setFullScanTriggered((v) => !v)}
-              className="px-3 py-1.5 rounded-md border border-[#1D4ED8] text-[#1D4ED8] hover:bg-[#EFF6FF] text-xs font-semibold cursor-pointer"
+              onClick={simulateHotHit}
+              className="px-3 py-1.5 rounded border border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] text-xs font-semibold cursor-pointer"
             >
-              {fullScanTriggered ? '已触发全表扫描（点击恢复）' : '模拟一次大表全表扫描'}
+              访问热页 P2
+            </button>
+            <button
+              type="button"
+              onClick={simulateFullScan}
+              className="px-3 py-1.5 rounded bg-[#B91C1C] text-white text-xs font-semibold cursor-pointer"
+            >
+              模拟全表扫描
+            </button>
+            <button
+              type="button"
+              onClick={resetPool}
+              className="px-3 py-1.5 rounded border border-[#E2E6EC] bg-white text-[#475569] text-xs cursor-pointer"
+            >
+              复位
             </button>
           </div>
         </div>
 
-        <div className="p-6 space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 border border-[#0F766E]/40 bg-[#F0FDFA]/40 rounded-lg p-4 space-y-3">
-              <div className="flex justify-between text-xs">
-                <span className="font-mono font-semibold text-[#0F766E]">
-                  {lruMode === 'innodb' ? 'Young 区（占 5/8 · 保护热数据）' : '单一 LRU 链表前半段'}
-                </span>
-                <span className="text-[#64748B]">命中率：{lruMode === 'naive' && fullScanTriggered ? '骤降至 ~12%!' : '维持 99%+'}</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {youngPages.map((p) => (
-                  <span
-                    key={p}
-                    className={`px-3 py-1.5 rounded border text-xs font-mono font-semibold ${
-                      p.startsWith('扫表')
-                        ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
-                        : 'bg-white border-[#99F6E4] text-[#0F766E]'
-                    }`}
-                  >
+        <div className="p-4 sm:p-6 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 rounded-lg border border-[#99F6E4] bg-[#F0FDFA]/50 space-y-2">
+              <div className="text-xs font-bold text-[#0F766E]">Young 区（前 5/8 · 热点常驻）</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {youngList.map((p) => (
+                  <div key={p} className="p-2.5 rounded bg-white border border-[#99F6E4] text-center font-mono text-xs font-bold text-[#0F766E]">
                     {p}
-                  </span>
+                  </div>
                 ))}
               </div>
             </div>
 
-            <div className="lg:col-span-5 border border-[#B45309]/40 bg-[#FFFBEB]/50 rounded-lg p-4 space-y-3">
-              <div className="text-xs font-mono font-semibold text-[#B45309]">
-                {lruMode === 'innodb' ? 'Old 区（占 3/8 · midpoint 入口）' : '单一 LRU 链表淘汰尾段'}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {oldPages.map((p) => (
-                  <span
-                    key={p}
-                    className="px-3 py-1.5 rounded border border-[#FDE68A] bg-white text-xs font-mono text-[#B45309]"
-                  >
+            <div className="p-4 rounded-lg border border-[#FDE68A] bg-[#FFFBEB]/50 space-y-2">
+              <div className="text-xs font-bold text-[#B45309]">Old 区（后 3/8 · midpoint 防冲刷缓冲）</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {oldList.map((p) => (
+                  <div key={p} className="p-2.5 rounded bg-white border border-[#FDE68A] text-center font-mono text-xs font-bold text-[#92400E]">
                     {p}
-                  </span>
+                  </div>
                 ))}
               </div>
             </div>
           </div>
 
-          <p className="text-xs text-[#475569] leading-relaxed">
-            <strong>关键参数 <code className="font-mono text-[#0F172A]">innodb_old_blocks_time = 1000ms</code>：</strong>
-            新读入的数据页先挂在 Old 区头部；只有<strong>停留超过 1 秒后再次被访问</strong>才允许晋升进 Young 热区。因此一次性全表扫描的冷页只会在 Old 区互相替换，核心热页纹丝不动！
-          </p>
+          <div className="text-xs sm:text-[13px] text-[#334155] leading-relaxed bg-[#F8FAFC] border border-[#E2E6EC] rounded-lg p-3.5">
+            {scanMsg}
+          </div>
         </div>
       </section>
+
+      <CodeSnippet
+        title="双 1 强一致持久化配置（金融/交易核心库基线）"
+        lang="INI"
+        code={`innodb_flush_log_at_trx_commit = 1   # 每次事务提交都将 redo log fsync 落盘
+sync_binlog = 1                      # 每次事务提交都将 binlog fsync 落盘
+innodb_old_blocks_pct = 37           # Old 区默认占 LRU 链表 37%（约 3/8）
+innodb_old_blocks_time = 1000        # 首次进 Old 区需停留 >1s 再被访问才晋升 Young 区`}
+        note="如果把两参数改成 0 或 2/1000 可以大幅提升写 QPS，但在操作系统断电时可能丢失最近 1 秒事务数据，需根据业务等级权衡。"
+      />
+
+      <FollowUpPanel
+        items={[
+          {
+            q: 'Redo Log 已经有 crash-safe 能力了，为什么 MySQL 还要单独维护 Binlog？',
+            intent: '考察 Server 层与存储引擎分工',
+            answer:
+              '历史与职责分离：① Binlog 在 Server 层实现，支持所有引擎（不仅是 InnoDB），且是逻辑日志、支持追加写归档，用于主从复制与基于时间点的数据恢复（PITR）；② Redo Log 是 InnoDB 物理循环写日志，写满覆盖，专精于宕机恢复与 WAL 顺序写性能。',
+          },
+          {
+            q: '既然 2PC 要两次刷盘，怎么解决高并发下的磁盘 fsync 性能瓶颈？',
+            intent: '考察 MySQL 组提交优化',
+            answer:
+              'MySQL 5.6+ 引入「组提交（Group Commit）」：把并行到达的多个事务分成 Flush、Sync、Commit 三个队列阶段，Leader 线程一次性把一整批事务的 redo/binlog 打包 fsync 刷盘，极大降低磁盘随机同步次数。',
+          },
+          {
+            q: 'InnoDB 的 Change Buffer 是干嘛的？什么索引能用它？',
+            intent: '考察二级索引写放大优化',
+            answer:
+              '当修改「非唯一二级索引」且目标页不在 Buffer Pool 时，InnoDB 不立即随机读盘，而是先把变更缓存在 Change Buffer，等未来读取该页时再 merge。注意：唯一索引无法使用 Change Buffer，因为插入前必须先读盘校验唯一性。',
+          },
+        ]}
+      />
     </div>
   );
 }

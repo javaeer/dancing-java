@@ -1,207 +1,198 @@
 import { useState } from 'react';
-import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import { CodeSnippet, FollowUpPanel, LabHero, StepController, useAutoStep } from './lab/LabKit';
 
-type LockStage = 'setnx' | 'setnx_ex' | 'lua_uuid' | 'redisson';
-
-const LOCK_STAGES: Record<
-  LockStage,
-  {
-    label: string;
-    code: string;
-    status: 'error' | 'warn' | 'ok';
-    verdict: string;
-    detail: string;
-  }
-> = {
-  setnx: {
-    label: '1. 原始 SETNX',
-    code: 'if (SETNX lock 1 == 1) { doBiz(); DEL lock; }',
-    status: 'error',
-    verdict: '致命漏洞：服务宕机永久死锁',
-    detail: '获取锁后如果 JVM 崩溃或断电，DEL lock 永远不会执行，该业务资源永久锁死。',
-  },
-  setnx_ex: {
-    label: '2. SET NX EX',
-    code: 'SET lock 1 NX EX 30; doBiz(); DEL lock;',
-    status: 'error',
-    verdict: '致命漏洞：锁过期后误删别人锁',
-    detail: '线程 A 业务执行 35s，锁在 30s 自动释放并被线程 B 抢到；35s 时 A 执行 DEL lock，把线程 B 的锁删了！',
-  },
-  lua_uuid: {
-    label: '3. UUID + Lua 解锁',
-    code: 'SET lock <uuid> NX EX 30;\n-- 解锁 Lua：\nif get(KEYS[1])==ARGV[1] then return del(KEYS[1]) end',
-    status: 'warn',
-    verdict: '仍存隐患：锁提前过期引发并发重入',
-    detail: 'Lua 保证「校验+删除」原子性，杜绝误删；但如果业务本身超过 30s，A 仍在跑的同时 B 也能拿到锁！',
-  },
-  redisson: {
-    label: '4. Redisson 看门狗',
-    code: 'RLock lock = redisson.getLock("order:1");\nlock.lock(); // 默认 30s TTL + 每 10s 自动续期 + Hash 可重入',
-    status: 'ok',
-    verdict: '生产标准方案：自动续期 + 原子可重入',
-    detail: '未显式指定 leaseTime 时启动 Watchdog（后台 Netty 时间轮），每 1/3 TTL（10s）检查若线程仍持有锁则续期回 30s；若进程宕机，看门狗随之消失，锁在 30s 内自动释放。',
-  },
-};
+const FAILOVER_TIMELINE = [
+  { t: 't = 0s', state: 'A 线程加锁成功', desc: 'Client A 在 Redis Master 写入 lock:order = "uuidA:1" (TTL 30s)。', master: 'A 持锁', slave: '同步中...', danger: false },
+  { t: 't = 10s', state: 'Watchdog 自动续期 #1', desc: '只要 Client A 仍活着且未主动 unlock，看门狗后台定时任务（每 TTL/3 = 10s）执行 pexpire 重置回 30s！', master: 'A 持锁 (30s)', slave: 'A 持锁', danger: false },
+  { t: 't = 14s', state: 'Redis Master 突然宕机', desc: '异步复制存在毫秒级窗口，lock:order 还没同步到 Slave；Sentinel 选出旧 Slave 升任新 Master！', master: 'OFFLINE', slave: 'NEW MASTER（无锁！）', danger: true },
+  { t: 't = 15s', state: 'Client B 抢到同一把锁！', desc: '新 Master 上没有 lock:order，Client B 也成功加锁。此时 A 和 B 同时认为自己独占资源，发生双持锁并发写事故。', master: 'OFFLINE', slave: 'B 持锁（A 仍以为持有）', danger: true },
+  { t: '防护：Fencing Token', state: '存储层拒绝过期 Token 写', desc: '若改用 ZooKeeper/Etcd 或 DB 乐观锁版本号，为每次加锁发单调递增 token：B=34 写入后，A 迟到的旧请求 token=33 被存储层直接拒绝！', master: 'CP 仲裁', slave: '仅接受最新 token', danger: false },
+];
 
 export function DistributedLockLab() {
-  const [stage, setStage] = useState<LockStage>('redisson');
-  const [bizDuration, setBizDuration] = useState(35);
-  const ttl = 30;
-  const spec = LOCK_STAGES[stage];
-
-  const leaseExpiredEarly = stage !== 'redisson' && bizDuration > ttl;
+  const [mode, setMode] = useState<'redisson' | 'zk' | 'etcd'>('redisson');
+  const pager = useAutoStep(FAILOVER_TIMELINE.length, 2100);
+  const st = FAILOVER_TIMELINE[pager.step];
 
   return (
-    <div id="dist-lock" className="max-w-[1320px] mx-auto px-6 py-12 space-y-12">
-      <section className="max-w-4xl">
-        <div className="text-xs font-medium text-[#64748B] mb-2">
-          v3 专家第一波 · 高频中间件内核（分布式锁与协调服务）
-        </div>
-        <h1 className="text-[clamp(1.9rem,3.4vw,2.8rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
-          Redisson 分布式锁演进与 ZooKeeper / Etcd 对比
-        </h1>
-        <p className="mt-3 text-[15px] leading-[1.7] text-[#475569] max-w-[68ch]">
-          分布式锁是最容易「答对一半就翻车」的高频面试题：
-          <strong>如何一步步堵住死锁、误删、锁过期三大漏洞？Redis 主从切换丢锁怎么看？ZK 和 Etcd 又强在哪？</strong>
-        </p>
-      </section>
+    <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
+      <LabHero
+        id="dist-lock-timeline"
+        eyebrow="v3 专家架构 · 分布式协调与锁"
+        title="Redisson 看门狗时间轴、主从丢锁反例与 AP vs CP 锁"
+        description={
+          <>
+            分布式锁面试的分水岭不是背 API，而是说清{' '}
+            <strong className="text-[#0F172A]">看门狗为什么是 TTL/3 续期</strong>、
+            <strong className="text-[#B91C1C]">Redis 主从切换如何丢锁</strong> 以及{' '}
+            <strong className="text-[#0F766E]">为什么 Fencing Token 才是终极一致性防线</strong>。
+          </>
+        }
+      />
 
-      <section className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E6EC]/60 rounded-md">
-            {(Object.keys(LOCK_STAGES) as LockStage[]).map((k) => (
+      {/* Interactive Timeline */}
+      <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
+          <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 01 · 逐步回放 Redisson 续期与主从切换丢锁事故</div>
+          <h2 className="text-base font-bold text-[#0F172A] mt-0.5">{st.t} — {st.state}</h2>
+        </div>
+
+        <div className="p-4 sm:p-6 space-y-5 canvas-grid">
+          {/* Timeline dots */}
+          <div className="grid grid-cols-5 gap-2">
+            {FAILOVER_TIMELINE.map((item, idx) => (
               <button
-                key={k}
+                key={item.t}
                 type="button"
-                onClick={() => setStage(k)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-colors ${
-                  stage === k ? 'bg-white text-[#1D4ED8] shadow-xs' : 'text-[#475569] hover:text-[#0F172A]'
+                onClick={() => pager.setStep(idx)}
+                className={`p-2.5 rounded-lg border text-center cursor-pointer transition-colors ${
+                  idx === pager.step
+                    ? item.danger
+                      ? 'bg-[#FEF2F2] border-[#B91C1C] text-[#B91C1C]'
+                      : 'bg-[#EFF6FF] border-[#1D4ED8] text-[#1D4ED8]'
+                    : 'bg-white border-[#E2E6EC] text-[#64748B] hover:border-[#CBD5E1]'
                 }`}
               >
-                {LOCK_STAGES[k].label}
+                <div className="text-[11px] font-mono font-bold">{item.t}</div>
+                <div className="hidden sm:block text-[10px] truncate mt-0.5">{item.state}</div>
               </button>
             ))}
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-[#475569]">
-            <span>模拟业务耗时</span>
-            <input
-              type="range"
-              min={5}
-              max={60}
-              step={5}
-              value={bizDuration}
-              onChange={(e) => setBizDuration(Number(e.target.value))}
-              className="w-28 accent-[#1D4ED8]"
-            />
-            <span className="font-mono font-bold text-[#0F172A] w-10 text-right">{bizDuration}s</span>
-          </label>
-        </div>
-
-        <div className="p-6 space-y-6 canvas-grid">
-          <div className="p-4 bg-[#0F172A] rounded-md text-xs font-mono text-[#E2E8F0] whitespace-pre-wrap">
-            {spec.code}
-          </div>
-
-          <div
-            className={`p-4 rounded-md border flex items-start gap-2.5 text-xs leading-relaxed ${
-              spec.status === 'ok'
-                ? 'bg-[#F0FDFA] border-[#99F6E4] text-[#0F766E]'
-                : spec.status === 'warn'
-                  ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
-                  : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
-            }`}
-          >
-            {spec.status === 'ok' ? (
-              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            )}
-            <div>
-              <div className="font-bold">{spec.verdict}</div>
-              <div className="mt-1">{spec.detail}</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className={`p-4 rounded-lg border-2 ${st.master === 'OFFLINE' ? 'bg-[#FEF2F2] border-[#B91C1C]' : 'bg-white border-[#0F766E]/60'}`}>
+              <div className="text-[11px] font-mono text-[#64748B]">原 Master / 仲裁层</div>
+              <div className="mt-1 text-sm font-bold text-[#0F172A]">{st.master}</div>
+            </div>
+            <div className={`p-4 rounded-lg border-2 ${st.danger ? 'bg-[#FEF2F2] border-[#B91C1C]' : 'bg-white border-[#1D4ED8]/50'}`}>
+              <div className="text-[11px] font-mono text-[#64748B]">Slave / 新主</div>
+              <div className="mt-1 text-sm font-bold text-[#0F172A]">{st.slave}</div>
             </div>
           </div>
 
-          {/* Lease Timeline */}
-          <div className="bg-white border border-[#E2E6EC] rounded-lg p-5 space-y-3 text-xs">
-            <div className="flex justify-between font-mono text-[#64748B]">
-              <span>0s（加锁成功）</span>
-              <span>TTL 初始上限 30s</span>
-              <span>60s</span>
-            </div>
-            <div className="relative h-6 bg-[#F1F5F9] rounded overflow-hidden">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  leaseExpiredEarly ? 'bg-[#B91C1C]' : 'bg-[#0F766E]'
-                }`}
-                style={{ width: `${(bizDuration / 60) * 100}%` }}
-              />
-              <div
-                className="absolute top-0 bottom-0 w-0.5 bg-[#0F172A]"
-                style={{ left: '50%' }}
-                title="30s 初始 TTL"
-              />
-            </div>
-            <div className="text-[#475569]">
-              {stage === 'redisson'
-                ? `看门狗在 10s / 20s / 30s 自动续期至业务结束（${bizDuration}s），全程互斥安全。`
-                : leaseExpiredEarly
-                  ? `警告：业务耗时 ${bizDuration}s > 锁 TTL 30s！第 30s 锁提前失效，发生并发互斥破坏。`
-                  : `当前耗时 ${bizDuration}s <= 30s 暂未暴露超时漏洞，但线上 GC/慢 SQL 一旦抖动即翻车。`}
-            </div>
+          <div className={`p-4 rounded-lg border text-xs sm:text-[13px] leading-relaxed ${st.danger ? 'bg-[#FEF2F2] border-[#FECACA] text-[#7F1D1D]' : 'bg-white border-[#E2E6EC] text-[#334155]'}`}>
+            {st.desc}
           </div>
         </div>
+
+        <StepController
+          step={pager.step}
+          total={FAILOVER_TIMELINE.length}
+          label={st.state}
+          isPlaying={pager.isPlaying}
+          onPrev={pager.prev}
+          onNext={pager.next}
+          onTogglePlay={pager.togglePlay}
+          onReset={pager.reset}
+        />
       </section>
 
-      {/* AP vs CP Comparison Table */}
-      <section className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
-          <div className="text-xs font-mono text-[#1D4ED8] font-medium">专家级选型对照</div>
-          <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
-            Redis（Redisson / Redlock）vs ZooKeeper vs Etcd
-          </h2>
+      {/* AP vs CP Selector Matrix */}
+      <section id="dist-lock-compare" className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-[#0F172A]">三种主流分布式锁底层机制对比</h2>
+          <div className="flex gap-1 p-1 bg-[#E2E6EC]/60 rounded-md">
+            {(
+              [
+                { id: 'redisson', label: 'Redisson (AP)' },
+                { id: 'zk', label: 'ZooKeeper (CP)' },
+                { id: 'etcd', label: 'Etcd (CP)' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setMode(t.id)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer ${
+                  mode === t.id ? 'bg-white text-[#1D4ED8] shadow-xs' : 'text-[#475569]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse min-w-[660px]">
-            <thead className="bg-[#F8FAFC] border-b border-[#E2E6EC] text-[#64748B]">
-              <tr>
-                <th className="py-2.5 px-4 font-medium">组件</th>
-                <th className="py-2.5 px-4 font-medium">一致性模型</th>
-                <th className="py-2.5 px-4 font-medium">实现机制</th>
-                <th className="py-2.5 px-4 font-medium">致命隐患 / 权衡</th>
+        <div className="p-4 sm:p-6 overflow-x-auto subtle-scroll">
+          <table className="w-full min-w-[560px] text-xs text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[#E2E6EC] text-[#64748B]">
+                <th className="py-2.5 pr-4 font-semibold">维度</th>
+                <th className="py-2.5 px-4 font-semibold">Redisson (Redis)</th>
+                <th className="py-2.5 px-4 font-semibold">ZooKeeper</th>
+                <th className="py-2.5 pl-4 font-semibold">Etcd</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E6EC]">
+            <tbody className="divide-y divide-[#F1F5F9] text-[#334155]">
               <tr>
-                <td className="py-3 px-4 font-mono font-semibold text-[#0F172A]">Redis + Redisson</td>
-                <td className="py-3 px-4 text-[#B45309]">AP（异步主从）</td>
-                <td className="py-3 px-4 text-[#475569]">Hash 可重入 + Lua + Watchdog</td>
-                <td className="py-3 px-4 text-[#475569]">主节点刚加锁未同步到从节点就宕机 → 存在短暂丢锁可能；性能最高（万级+）。</td>
+                <td className="py-2.5 pr-4 font-semibold text-[#0F172A]">一致性模型</td>
+                <td className={`py-2.5 px-4 ${mode === 'redisson' ? 'bg-[#EFF6FF]/60 font-semibold text-[#1D4ED8]' : ''}`}>AP（主从异步复制）</td>
+                <td className={`py-2.5 px-4 ${mode === 'zk' ? 'bg-[#EFF6FF]/60 font-semibold text-[#1D4ED8]' : ''}`}>CP（Zab 多数派）</td>
+                <td className={`py-2.5 pl-4 ${mode === 'etcd' ? 'bg-[#EFF6FF]/60 font-semibold text-[#1D4ED8]' : ''}`}>CP（Raft 多数派）</td>
               </tr>
               <tr>
-                <td className="py-3 px-4 font-mono font-semibold text-[#0F172A]">Redlock</td>
-                <td className="py-3 px-4 text-[#B45309]">多数派尝试</td>
-                <td className="py-3 px-4 text-[#475569]">同时向 5 个独立主节点加锁，≥3 成功</td>
-                <td className="py-3 px-4 text-[#475569]">存在系统时钟跳跃/长时间 GC 争议，业界认为强一致应配 fencing token。</td>
+                <td className="py-2.5 pr-4 font-semibold text-[#0F172A]">实现原语</td>
+                <td className={`py-2.5 px-4 ${mode === 'redisson' ? 'bg-[#EFF6FF]/60' : ''}`}>Hash + Lua 可重入 + Pub/Sub 唤醒</td>
+                <td className={`py-2.5 px-4 ${mode === 'zk' ? 'bg-[#EFF6FF]/60' : ''}`}>临时顺序节点 + Watch 前驱（防羊群）</td>
+                <td className={`py-2.5 pl-4 ${mode === 'etcd' ? 'bg-[#EFF6FF]/60' : ''}`}>Lease 租约 + Revision 版本号 + Prefix Watch</td>
               </tr>
               <tr>
-                <td className="py-3 px-4 font-mono font-semibold text-[#0F172A]">ZooKeeper</td>
-                <td className="py-3 px-4 text-[#0F766E]">CP（ZAB 协议）</td>
-                <td className="py-3 px-4 text-[#475569]">临时顺序节点 + Watch 前驱节点</td>
-                <td className="py-3 px-4 text-[#475569]">强一致且避免惊群，但写吞吐远低于 Redis（数百~千级）。</td>
+                <td className="py-2.5 pr-4 font-semibold text-[#0F172A]">吞吐量级</td>
+                <td className={`py-2.5 px-4 font-mono ${mode === 'redisson' ? 'bg-[#EFF6FF]/60' : ''}`}>~数万 TPS（最高）</td>
+                <td className={`py-2.5 px-4 font-mono ${mode === 'zk' ? 'bg-[#EFF6FF]/60' : ''}`}>~数千 TPS</td>
+                <td className={`py-2.5 pl-4 font-mono ${mode === 'etcd' ? 'bg-[#EFF6FF]/60' : ''}`}>~数千~1w TPS</td>
               </tr>
               <tr>
-                <td className="py-3 px-4 font-mono font-semibold text-[#0F172A]">Etcd</td>
-                <td className="py-3 px-4 text-[#0F766E]">CP（Raft 协议）</td>
-                <td className="py-3 px-4 text-[#475569]">Lease 租约 + Revision 版本号</td>
-                <td className="py-3 px-4 text-[#475569]">云原生底座（K8s）标配，天然支持带 fencing 的分布式锁。</td>
+                <td className="py-2.5 pr-4 font-semibold text-[#0F172A]">推荐场景</td>
+                <td className={`py-2.5 px-4 ${mode === 'redisson' ? 'bg-[#EFF6FF]/60' : ''}`}>防重复提交、缓存击穿重建、高并发效率锁</td>
+                <td className={`py-2.5 px-4 ${mode === 'zk' ? 'bg-[#EFF6FF]/60' : ''}`}>选主、强一致任务调度、配置协调</td>
+                <td className={`py-2.5 pl-4 ${mode === 'etcd' ? 'bg-[#EFF6FF]/60' : ''}`}>K8s 控制面、云原生选主与 Fencing 强锁</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
+
+      <CodeSnippet
+        title="Redisson 正确的 tryLock / unlock 范式（千万别手动传 leaseTime 关掉看门狗！）"
+        lang="Java"
+        code={`RLock lock = redissonClient.getLock("lock:order:" + orderId);
+// ✅ 不传 leaseTime（默认 -1）才会激活看门狗每 10s 自动续期
+boolean ok = lock.tryLock(3, TimeUnit.SECONDS);
+if (!ok) return;
+try {
+    doCriticalBusiness();
+} finally {
+    // 防止锁已超时释放导致误解锁抛 IllegalMonitorStateException
+    if (lock.isHeldByCurrentThread()) {
+        lock.unlock();
+    }
+}`}
+        note="若你显式写了 tryLock(3, 30, TimeUnit.SECONDS)，看门狗不会启动！30 秒后业务还没跑完锁就会被自动删掉，引发并发问题。"
+      />
+
+      <FollowUpPanel
+        items={[
+          {
+            q: 'Martin Kleppmann 为什么质疑 Redis Redlock？',
+            intent: '考察是否了解分布式锁的理论边界',
+            answer:
+              '核心两点：① Redlock 依赖本地墙上时钟假设（若发生 NTP 跳跃或长时间 GC STW，锁会提前失效却无感知）；② 缺乏单调递增的 Fencing Token，无法阻断“卡顿后醒来的旧客户端”覆盖新客户端写入。因此强安全场景应把校验下沉到数据库版本号/乐观锁。',
+          },
+          {
+            q: '为什么不能用 DEL 直接释放锁，而必须用 Lua 脚本校验 value 后再删？',
+            intent: '考察锁释放原子性基础',
+            answer:
+              '如果 A 的业务执行超时导致锁自动过期，B 此时抢到了锁；A 恢复后若直接 DEL 会把 B 的锁误删。必须先比对 key 中的唯一 uuid/threadId，与当前线程一致才执行 DEL，且“比对 + 删除”必须在同一条 Lua 中原子完成。',
+          },
+          {
+            q: 'ZooKeeper 怎么避免所有等锁客户端同时被唤醒引发“羊群效应”？',
+            intent: '考察 ZK 锁实现细节',
+            answer:
+              '使用「临时顺序节点」排队，每个客户端只 Watch 比自己序号小 1 的紧邻前驱节点（而不是全部 Watch 父目录）。这样前驱释放锁时，只会精准唤醒队头后那 1 个客户端。',
+          },
+        ]}
+      />
     </div>
   );
 }

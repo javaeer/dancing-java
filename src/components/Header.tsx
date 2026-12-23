@@ -1,214 +1,265 @@
-export type TopicId =
-  | 'roadmap'
-  | 'jd'
-  | 'seckill'
-  | 'multiregion'
-  | 'resilience'
-  | 'obs'
-  | 'capacity'
-  | 'ext'
-  | 'es'
-  | 'distlock'
-  | 'mysqlengine'
-  | 'sharding'
-  | 'mvcc'
-  | 'rediscache'
-  | 'spring'
-  | 'mq'
-  | 'disttx'
-  | 'gov'
-  | 'k8s'
-  | 'netty'
-  | 'ai'
-  | 'hashmap'
-  | 'concurrent'
-  | 'linked'
-  | 'threadpool'
-  | 'aqs'
-  | 'sync'
-  | 'volatile'
-  | 'threadlocal'
-  | 'mysql'
-  | 'redis'
-  | 'jvm'
-  | 'treemap'
-  | 'classloader';
+import { useEffect, useState } from 'react';
+import {
+  Bookmark,
+  CheckCircle2,
+  Menu,
+  Search,
+  X,
+} from 'lucide-react';
+import {
+  DOMAINS,
+  STUDY_TOPICS,
+  TOPICS,
+  TOPIC_MAP,
+  type DomainId,
+  type TopicId,
+} from '../data/topics';
 
-interface NavLinkItem {
-  href: string;
-  label: string;
-}
-
-const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
-  roadmap: [
-    { href: '#roadmap', label: 'v1 经典路线' },
-    { href: '#roadmap-v2', label: 'v2 JD 缺口' },
-  ],
-  jd: [
-    { href: '#jd-overview', label: '审计结论' },
-    { href: '#jd-gap', label: '缺口矩阵' },
-    { href: '#jd-benchmarks', label: '调研基准' },
-    { href: '#jd-companies', label: '大厂画像' },
-  ],
-  seckill: [
-    { href: '#seckill-funnel', label: '百万 QPS 漏斗' },
-  ],
-  multiregion: [
-    { href: '#ha-multi-region', label: '单元化切流' },
-  ],
-  resilience: [
-    { href: '#ha-bulkhead', label: '舱壁与 BBR' },
-  ],
-  obs: [
-    { href: '#obs-trace', label: 'Trace 排障瀑布图' },
-  ],
-  capacity: [
-    { href: '#capacity-calc', label: '容量评估计算器' },
-  ],
-  ext: [
-    { href: '#ext-spi', label: '扩展点与一致性哈希' },
-  ],
-  es: [
-    { href: '#es-inverted', label: '倒排索引' },
-    { href: '#es-nrt', label: '准实时 NRT' },
-  ],
-  distlock: [
-    { href: '#dist-lock', label: 'Redisson 与 ZK/Etcd' },
-  ],
-  mysqlengine: [
-    { href: '#mysql-2pc', label: 'Redo/Binlog 2PC' },
-    { href: '#mysql-bufferpool', label: 'Buffer Pool LRU' },
-  ],
-  sharding: [
-    { href: '#sharding-gene', label: '基因法与迁移' },
-  ],
-  mvcc: [
-    { href: '#mvcc-readview', label: 'ReadView 版本链' },
-    { href: '#mysql-gaplock', label: '间隙锁防幻读' },
-  ],
-  rediscache: [
-    { href: '#redis-cache', label: '三大灾难仿真' },
-    { href: '#redis-consistency', label: '双写一致性' },
-  ],
-  spring: [
-    { href: '#spring-cache', label: '三级缓存解环' },
-    { href: '#spring-boot3', label: 'Boot 3 自动装配' },
-  ],
-  mq: [
-    { href: '#mq-reliability', label: '防丢幂等积压' },
-    { href: '#mq-zerocopy', label: 'sendfile 零拷贝' },
-  ],
-  disttx: [
-    { href: '#dist-tx', label: 'AT / TCC / 半消息' },
-  ],
-  gov: [
-    { href: '#gov-nacos', label: 'Nacos CP/AP' },
-    { href: '#gov-sentinel', label: 'Sentinel 滑动窗口' },
-  ],
-  k8s: [
-    { href: '#k8s-graceful', label: '优雅停机与 502' },
-    { href: '#k8s-probes', label: '健康探针分工' },
-  ],
-  netty: [
-    { href: '#netty-reactor', label: 'Reactor 与粘包拆包' },
-    { href: '#java21-loom', label: 'Java 21 虚拟线程' },
-  ],
-  ai: [
-    { href: '#spring-ai-rag', label: 'RAG 检索与 Rerank' },
-  ],
-  hashmap: [
-    { href: '#structure', label: '底层结构' },
-    { href: '#perturbation', label: '扰动函数' },
-    { href: '#resize', label: '扩容机制' },
-    { href: '#power-of-two', label: '幂次论证' },
-    { href: '#equality', label: '判等契约' },
-  ],
-  concurrent: [
-    { href: '#chm-race', label: '并发事故' },
-    { href: '#chm-locks', label: '锁粒度演进' },
-    { href: '#chm-transfer', label: '协同扩容' },
-  ],
-  linked: [
-    { href: '#lhm-structure', label: '双重结构' },
-    { href: '#lhm-compare', label: '选型对比' },
-  ],
-  threadpool: [
-    { href: '#tp-flow', label: '调度流水线' },
-    { href: '#tp-states', label: 'ctl 状态机' },
-  ],
-  aqs: [
-    { href: '#aqs-queue', label: 'CLH 同步队列' },
-  ],
-  sync: [
-    { href: '#sync-upgrade', label: 'Mark Word 升级' },
-  ],
-  volatile: [
-    { href: '#volatile-vis', label: 'JMM 可见性' },
-    { href: '#volatile-atomic', label: '非原子性' },
-  ],
-  threadlocal: [
-    { href: '#tl-leak', label: '引用链与泄漏' },
-  ],
-  mysql: [
-    { href: '#mysql-io', label: '磁盘 I/O 对比' },
-    { href: '#mysql-bplus', label: '查询与回表' },
-  ],
-  redis: [
-    { href: '#redis-skiplist', label: '跳表搜索' },
-    { href: '#redis-rehash', label: '渐进式 rehash' },
-  ],
-  jvm: [
-    { href: '#gc-tricolor', label: '三色标记与漏标' },
-  ],
-  treemap: [
-    { href: '#treemap-rbtree', label: '旋转与变色' },
-  ],
-  classloader: [
-    { href: '#jvm-classloader', label: '双亲委派' },
-  ],
-};
+export type { TopicId } from '../data/topics';
 
 interface HeaderProps {
   activeTopic: TopicId;
-  onStartDemo: () => void;
+  onSelectTopic: (topic: TopicId, anchor?: string) => void;
+  onOpenSearch: () => void;
+  completed: TopicId[];
+  bookmarks: TopicId[];
+  isBookmarked: boolean;
+  onToggleBookmark: () => void;
 }
 
-export function Header({ activeTopic, onStartDemo }: HeaderProps) {
-  const links = TOPIC_NAV_LINKS[activeTopic];
+export function Header({
+  activeTopic,
+  onSelectTopic,
+  onOpenSearch,
+  completed,
+  bookmarks,
+  isBookmarked,
+  onToggleBookmark,
+}: HeaderProps) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerDomain, setDrawerDomain] = useState<DomainId>(
+    TOPIC_MAP[activeTopic]?.domain ?? 'overview'
+  );
+
+  useEffect(() => {
+    setDrawerDomain(TOPIC_MAP[activeTopic]?.domain ?? 'overview');
+  }, [activeTopic]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [drawerOpen]);
+
+  const activeMeta = TOPIC_MAP[activeTopic];
+  const activeDomain = activeMeta?.domain ?? 'overview';
+  const doneCount = completed.filter((id) => STUDY_TOPICS.some((t) => t.id === id)).length;
+  const totalStudy = STUDY_TOPICS.length;
 
   return (
-    <header className="sticky top-0 z-40 bg-[#F7F8FA]/95 backdrop-blur-sm border-b border-[#E2E6EC]">
-      <div className="max-w-[1320px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
-        <a
-          href="#top"
-          className="text-lg font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
-        >
-          Dancing Java
-        </a>
-
-        <nav
-          aria-label="章节导航"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-[#475569]"
-        >
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+    <>
+      <header className="sticky top-0 z-40 bg-[#F7F8FA]/95 backdrop-blur-md border-b border-[#E2E6EC]">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-6">
+          {/* Left: Mobile Drawer Button + Brand */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="打开全站导航菜单"
+              className="lg:hidden p-2 -ml-2 rounded-md text-[#334155] hover:bg-[#E2E6EC]/60 cursor-pointer transition-colors"
             >
-              {link.label}
-            </a>
-          ))}
-        </nav>
+              <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectTopic('home')}
+              className="text-base sm:text-lg font-bold tracking-tight text-[#0F172A] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
+            >
+              Dancing Java
+            </button>
+          </div>
 
-        <button
-          type="button"
-          onClick={onStartDemo}
-          className="px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] active:scale-[0.98] rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+          {/* Center: Domain Tabs (Desktop) */}
+          <nav
+            aria-label="能力域主导航"
+            className="hidden lg:flex items-center gap-1 min-w-0"
+          >
+            {DOMAINS.map((dom) => {
+              const isActive = activeDomain === dom.id;
+              return (
+                <button
+                  key={dom.id}
+                  type="button"
+                  onClick={() => {
+                    const first = TOPICS.find((t) => t.domain === dom.id);
+                    if (first) onSelectTopic(first.id);
+                  }}
+                  className={`px-3 py-1.5 text-[13px] font-semibold rounded-md whitespace-nowrap cursor-pointer transition-colors ${
+                    isActive
+                      ? 'bg-[#0F172A] text-white'
+                      : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E6EC]/50'
+                  }`}
+                >
+                  {dom.shortLabel}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Progress + Search + Bookmark */}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden xl:inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#64748B] mr-1">
+              已学 <strong className="text-[#0F766E]">{doneCount}</strong>/{totalStudy}
+            </span>
+
+            {activeMeta && activeMeta.domain !== 'overview' && (
+              <button
+                type="button"
+                onClick={onToggleBookmark}
+                aria-label={isBookmarked ? '取消收藏本专题' : '收藏本专题'}
+                title={isBookmarked ? '已收藏' : '收藏'}
+                className={`p-2 rounded-md border cursor-pointer transition-colors ${
+                  isBookmarked
+                    ? 'border-[#F59E0B] bg-[#FFFBEB] text-[#B45309]'
+                    : 'border-[#E2E6EC] bg-white text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                <Bookmark className="w-4 h-4" fill={isBookmarked ? 'currentColor' : 'none'} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-md border border-[#E2E6EC] bg-white hover:border-[#CBD5E1] text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer transition-colors"
+            >
+              <Search className="w-3.5 h-3.5 text-[#64748B]" />
+              <span className="hidden sm:inline">搜索专题</span>
+              <kbd className="hidden md:inline font-mono text-[10px] text-[#94A3B8] border border-[#E2E6EC] rounded px-1 py-0.5">
+                ⌘K
+              </kbd>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Slide-Over Drawer */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="移动端全站目录"
         >
-          开始演示
-        </button>
-      </div>
-    </header>
+          <div
+            className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-[1px]"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <div className="relative z-10 w-[86vw] max-w-[360px] h-full bg-white shadow-2xl flex flex-col">
+            <div className="px-4 h-14 border-b border-[#E2E6EC] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="text-base font-bold text-[#0F172A]">Dancing Java</span>
+                <span className="text-[11px] font-mono text-[#0F766E] tabular-nums">
+                  {doneCount}/{totalStudy}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="关闭导航菜单"
+                className="p-1.5 rounded hover:bg-[#F1F5F9] text-[#475569] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Domain horizontal strip inside drawer */}
+            <div className="px-3 py-2.5 border-b border-[#E2E6EC] flex gap-1 overflow-x-auto subtle-scroll shrink-0">
+              {DOMAINS.map((dom) => {
+                const selected = drawerDomain === dom.id;
+                return (
+                  <button
+                    key={dom.id}
+                    type="button"
+                    onClick={() => setDrawerDomain(dom.id)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer transition-colors ${
+                      selected
+                        ? 'bg-[#0F172A] text-white'
+                        : 'text-[#475569] bg-[#F8FAFC] hover:bg-[#E2E6EC]/60'
+                    }`}
+                  >
+                    {dom.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Topics inside selected drawer domain */}
+            <div className="flex-1 overflow-y-auto subtle-scroll divide-y divide-[#F1F5F9]">
+              {TOPICS.filter((t) => t.domain === drawerDomain).map((topic) => {
+                const isActive = activeTopic === topic.id;
+                const isDone = completed.includes(topic.id);
+                const isSaved = bookmarks.includes(topic.id);
+                return (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectTopic(topic.id);
+                      setDrawerOpen(false);
+                    }}
+                    className={`w-full text-left px-4 py-3.5 flex items-start justify-between gap-3 cursor-pointer transition-colors ${
+                      isActive ? 'bg-[#EFF6FF]' : 'hover:bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-sm font-semibold truncate ${
+                            isActive ? 'text-[#1D4ED8]' : 'text-[#0F172A]'
+                          }`}
+                        >
+                          {topic.label}
+                        </span>
+                        {isDone && <CheckCircle2 className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />}
+                        {isSaved && (
+                          <Bookmark
+                            className="w-3 h-3 text-[#B45309] shrink-0"
+                            fill="currentColor"
+                          />
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[#64748B] leading-snug line-clamp-2">
+                        {topic.subtitle}
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono text-[#94A3B8] shrink-0 pt-0.5">
+                      {topic.readMinutes}m
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-3 border-t border-[#E2E6EC] bg-[#F8FAFC] shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onOpenSearch();
+                }}
+                className="w-full py-2.5 rounded-md border border-[#E2E6EC] bg-white text-xs font-semibold text-[#334155] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5" />
+                搜索全部 {TOPICS.length} 个页面
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

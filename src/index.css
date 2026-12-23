@@ -11,6 +11,11 @@
     font-family: var(--font-sans);
     background-color: #F7F8FA;
     color: #0F172A;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: hidden;
   }
 
   .tabular-nums {

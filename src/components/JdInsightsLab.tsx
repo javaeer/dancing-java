@@ -16,7 +16,6 @@ interface SurveyMetric {
   name: string;
   value: number;
   maxValue: number;
-  source: string;
   note: string;
   color: string;
 }
@@ -24,16 +23,16 @@ interface SurveyMetric {
 interface JdDomainGap {
   id: string;
   domain: string;
-  tier: '核心必考' | '中高级分水岭' | '架构与差异化' | '2025-2026 新增长';
+  tier: '核心必考' | '中高级分水岭' | '2025–2026 新核心' | '架构与差异化';
   jdRange: string;
-  jdScore: number; // relative demand intensity 0-100 for visual alignment
-  v1Modules: number;
-  v1Score: number; // coverage score 0-100
-  status: 'covered' | 'partial' | 'gap';
-  missingPoints: string;
-  v2LabIdea: string;
+  jdScore: number;
+  coverageScore: number;
+  depthScore: number;
+  modules: number;
+  status: 'strong' | 'growing' | 'caveat';
+  honestNote: string;
   roles: RoleFilter[];
-  targetTopic?: TopicId;
+  targetTopic: TopicId;
   targetAnchor?: string;
 }
 
@@ -43,256 +42,192 @@ interface CompanyProfile {
   businessFocus: string;
   jdKeywords: string[];
   emphasis: string;
-  v1Ready: string[];
-  v2Urgent: string[];
+  ready: string[];
+  focusNext: string[];
 }
 
 const GLOBAL_SURVEY_METRICS: SurveyMetric[] = [
-  {
-    name: 'Docker',
-    value: 71.1,
-    maxValue: 100,
-    source: 'Stack Overflow 2025',
-    note: '容器化已成为全球后端事实标准',
-    color: '#1D4ED8',
-  },
-  {
-    name: 'PostgreSQL',
-    value: 58.2,
-    maxValue: 100,
-    source: 'Stack Overflow 2025',
-    note: '连续三年全球第一（常搭配 PgVector）',
-    color: '#0F766E',
-  },
-  {
-    name: 'MySQL',
-    value: 39.6,
-    maxValue: 100,
-    source: 'Stack Overflow 2025',
-    note: '国内 Java 业务生态中占比仍显著更高',
-    color: '#0F766E',
-  },
-  {
-    name: 'Redis',
-    value: 30.7,
-    maxValue: 100,
-    source: 'Stack Overflow 2025',
-    note: '主流内存缓存与分布式协调首选',
-    color: '#0F766E',
-  },
-  {
-    name: 'Java',
-    value: 29.4,
-    maxValue: 100,
-    source: 'Stack Overflow 2025',
-    note: '企业级金融、交易、云后端核心语言',
-    color: '#1D4ED8',
-  },
-  {
-    name: 'Kubernetes',
-    value: 28.5,
-    maxValue: 100,
-    source: 'Stack Overflow 2025',
-    note: '中高级与云原生岗位的核心分水岭',
-    color: '#1D4ED8',
-  },
-  {
-    name: 'Spring Boot',
-    value: 14.7,
-    maxValue: 100,
-    source: 'Stack Overflow 2025',
-    note: '占全语言 Web 框架 14.7%；Java 生态内主导地位极高',
-    color: '#B45309',
-  },
+  { name: 'Docker', value: 71.1, maxValue: 100, note: '容器化已成为全球后端事实标准', color: '#1D4ED8' },
+  { name: 'PostgreSQL', value: 58.2, maxValue: 100, note: '连续三年全球第一（常搭配 pgvector）', color: '#0F766E' },
+  { name: 'MySQL', value: 39.6, maxValue: 100, note: '国内 Java 业务生态中存量占比仍极高', color: '#0F766E' },
+  { name: 'Redis', value: 30.7, maxValue: 100, note: '主流内存缓存与协调组件首选', color: '#0F766E' },
+  { name: 'Java', value: 29.4, maxValue: 100, note: '金融、交易、云后端主力语言', color: '#1D4ED8' },
+  { name: 'Kubernetes', value: 28.5, maxValue: 100, note: '中高级与云原生岗位核心门槛', color: '#1D4ED8' },
+  { name: 'Spring Boot', value: 14.7, maxValue: 100, note: '占全语言 Web 框架 14.7%；Java 内主导地位极高', color: '#B45309' },
 ];
 
 const JVM_VERSION_METRICS = [
-  { version: 'Java 17 (LTS)', share: 35, detail: 'Spring Boot 3 最低基线，已反超 Java 8/11', color: '#1D4ED8' },
+  { version: 'Java 17 (LTS)', share: 35, detail: 'Spring Boot 3 基线，已反超 Java 8/11', color: '#1D4ED8' },
   { version: 'Java 11 (LTS)', share: 33, detail: '存量过渡版本，占比缓慢回落', color: '#64748B' },
-  { version: 'Java 8 (Legacy)', share: 29.5, detail: '仍在旧系统运行，但新项目加速迁移', color: '#94A3B8' },
+  { version: 'Java 8 (Legacy)', share: 29.5, detail: '老系统仍在运行，新项目持续迁出', color: '#94A3B8' },
   { version: 'Java 21 (LTS)', share: 1.4, detail: '前 6 个月采纳速率较 Java 17 同期快 287%（早期遥测）', color: '#0F766E' },
 ];
 
 const JD_DOMAIN_GAPS: JdDomainGap[] = [
   {
-    id: 'spring',
-    domain: 'Spring Boot 3 / IoC · AOP / 微服务治理',
-    tier: '核心必考',
-    jdRange: '超高频（国内抽样 90%+）',
-    jdScore: 96,
-    v1Modules: 2,
-    v1Score: 90,
-    status: 'covered',
-    missingPoints: '已上线 IoC 三级缓存、Boot 3 自动装配、Nacos CP/AP 长轮询与 Sentinel 滑动窗口限流',
-    v2LabIdea: '核心覆盖已齐备，后续可按需补充 Gateway 过滤器链',
-    roles: ['all', 'mid', 'senior', 'ai'],
-    targetTopic: 'gov',
-    targetAnchor: 'gov-nacos',
-  },
-  {
     id: 'mysql-tx',
-    domain: 'MySQL 事务、MVCC、锁与慢 SQL 调优',
+    domain: 'MySQL 内核、MVCC、2PC 与分片',
     tier: '核心必考',
     jdRange: '超高频（国内抽样 90%+）',
-    jdScore: 94,
-    v1Modules: 3,
-    v1Score: 95,
-    status: 'covered',
-    missingPoints: '已上线 B+ 树、MVCC/间隙锁、Redo/Binlog 两阶段提交与 Buffer Pool 冷热 LRU',
-    v2LabIdea: '数据库内核全链路已闭环',
+    jdScore: 95,
+    coverageScore: 94,
+    depthScore: 90,
+    modules: 4,
+    status: 'strong',
+    honestNote: 'B+ 树、MVCC/间隙锁、Redo/Binlog 崩点恢复 2PC、冷热 LRU、基因法与 Snowflake 均已具备可互动实验。',
     roles: ['all', 'mid', 'senior'],
     targetTopic: 'mysqlengine',
     targetAnchor: 'mysql-2pc',
   },
   {
+    id: 'postgres',
+    domain: 'PostgreSQL 内核与 pgvector',
+    tier: '2025–2026 新核心',
+    jdRange: '全球第 1 数据库（SO 2025: 58.2%）',
+    jdScore: 90,
+    coverageScore: 85,
+    depthScore: 82,
+    modules: 1,
+    status: 'strong',
+    honestNote: 'v4 已补齐 ctid/VACUUM 膨胀 vs MySQL Undo 对比与 HNSW 近似向量索引；未涵盖表分区/WAL 复制实操。',
+    roles: ['all', 'senior', 'ai'],
+    targetTopic: 'postgres',
+    targetAnchor: 'pg-mvcc',
+  },
+  {
+    id: 'spring-security',
+    domain: 'Spring 核心坑、OAuth 2.1 与 API 安全',
+    tier: '核心必考',
+    jdRange: '超高频（业务安全硬门槛）',
+    jdScore: 92,
+    coverageScore: 88,
+    depthScore: 85,
+    modules: 4,
+    status: 'strong',
+    honestNote: '补齐三级缓存、Boot 3、@Transactional 7 大失效代理、HikariCP 与 PKCE/JWT 轮换；真实 CVE 渗透实验仍需离线环境。',
+    roles: ['all', 'mid', 'senior', 'ai'],
+    targetTopic: 'security',
+    targetAnchor: 'sec-pkce',
+  },
+  {
     id: 'redis-arch',
-    domain: 'Redis 缓存架构、一致性与分布式锁',
+    domain: 'Redis 数据结构、灾难与分布式锁',
     tier: '核心必考',
     jdRange: '极高频（国内抽样 85%+）',
     jdScore: 90,
-    v1Modules: 3,
-    v1Score: 95,
-    status: 'covered',
-    missingPoints: '已上线跳表/rehash、三大灾难治理、双写一致性与 Redisson 看门狗/Redlock 对比',
-    v2LabIdea: '核心架构与分布式锁已闭环',
+    coverageScore: 92,
+    depthScore: 88,
+    modules: 3,
+    status: 'strong',
+    honestNote: '覆盖跳表/rehash、穿透击穿雪崩、双写竞态、Redisson 看门狗时间轴与主从切换丢锁反例。',
     roles: ['all', 'mid', 'senior', 'ai'],
     targetTopic: 'distlock',
-    targetAnchor: 'dist-lock',
+    targetAnchor: 'dist-lock-timeline',
   },
   {
-    id: 'mq',
-    domain: '消息队列 Kafka / RocketMQ 可靠性',
-    tier: '中高级分水岭',
-    jdRange: '高频（大厂/中高级显著抬升）',
-    jdScore: 78,
-    v1Modules: 1,
-    v1Score: 85,
-    status: 'covered',
-    missingPoints: '已上线防丢、幂等、顺序、百万积压应急与 Kafka sendfile 零拷贝对比',
-    v2LabIdea: '核心考点已闭环',
-    roles: ['all', 'mid', 'senior'],
-    targetTopic: 'mq',
-    targetAnchor: 'mq-reliability',
-  },
-  {
-    id: 'dist-tx',
-    domain: '分布式事务与高可用一致性',
-    tier: '中高级分水岭',
-    jdRange: '高频（交易/电商/金融必考）',
-    jdScore: 72,
-    v1Modules: 1,
-    v1Score: 85,
-    status: 'covered',
-    missingPoints: '已上线 Seata AT 全局锁与 undo_log、TCC 三异常护栏与 RocketMQ 半消息回查',
-    v2LabIdea: '核心考点已闭环',
-    roles: ['all', 'senior'],
-    targetTopic: 'disttx',
-    targetAnchor: 'dist-tx',
-  },
-  {
-    id: 'cloud-native',
-    domain: '云原生 Docker / K8s 与可观测性',
-    tier: '中高级分水岭',
-    jdRange: '中高（全球 Docker 71.1% / K8s 28.5%）',
-    jdScore: 68,
-    v1Modules: 3,
-    v1Score: 95,
-    status: 'covered',
-    missingPoints: '已上线 K8s 探针分工、preStop 优雅停机防 502、OpenTelemetry 瀑布图与利特尔法则容量规划',
-    v2LabIdea: '云原生、可观测性与容量评估已闭环',
-    roles: ['all', 'mid', 'senior', 'ai'],
-    targetTopic: 'obs',
-    targetAnchor: 'obs-trace',
-  },
-  {
-    id: 'collections',
-    domain: 'Java 集合与哈希底层',
+    id: 'juc-collections',
+    domain: 'Java 集合与 JUC 并发编程',
     tier: '核心必考',
-    jdRange: '基础开场必问（偏理论内功）',
-    jdScore: 70,
-    v1Modules: 4,
-    v1Score: 100,
-    status: 'covered',
-    missingPoints: 'v1 已投入 4 个模块（HashMap/CHM/LinkedHashMap/TreeMap，加上契约共 6/15 题），已充分覆盖，短期无需再扩',
-    v2LabIdea: '保持维护即可，将精力转向工程与分布式缺口',
-    roles: ['all', 'mid'],
+    jdRange: '开场必考内功',
+    jdScore: 82,
+    coverageScore: 96,
+    depthScore: 94,
+    modules: 9,
+    status: 'strong',
+    honestNote: '全站最深板块（HashMap 5 章、CHM、AQS、线程池、Mark Word、volatile、ThreadLocal），仍需避免在准备时过度偏科。',
+    roles: ['all', 'mid', 'senior'],
     targetTopic: 'hashmap',
     targetAnchor: 'structure',
   },
   {
-    id: 'juc',
-    domain: 'JUC 并发编程、锁与线程池',
+    id: 'tcp-network',
+    domain: 'TCP / HTTP/2 / TLS 1.3 网络地基',
     tier: '核心必考',
-    jdRange: '基础与中高级高频',
+    jdRange: '高频（大厂网络必追问）',
     jdScore: 80,
-    v1Modules: 5,
-    v1Score: 95,
-    status: 'covered',
-    missingPoints: 'v1 已覆盖线程池、AQS、synchronized、volatile、ThreadLocal；可补充 Java 21 虚拟线程对比',
-    v2LabIdea: '在并发之上补充 Loom 虚拟线程调度（M:N 挂载/卸载）',
+    coverageScore: 84,
+    depthScore: 82,
+    modules: 1,
+    status: 'strong',
+    honestNote: 'v4 已上线三次握手/四次挥手/TIME_WAIT 状态机、拥塞控制与 TLS 1.3 1-RTT/HTTP/2 多路复用对比。',
     roles: ['all', 'mid', 'senior'],
-    targetTopic: 'threadpool',
-    targetAnchor: 'tp-flow',
+    targetTopic: 'tcp',
+    targetAnchor: 'tcp-handshake',
   },
   {
-    id: 'jvm',
-    domain: 'JVM 类加载、GC 与线上 OOM 排查',
-    tier: '核心必考',
-    jdRange: '高频（偏向故障定位与调优）',
-    jdScore: 74,
-    v1Modules: 3,
-    v1Score: 88,
-    status: 'covered',
-    missingPoints: '已上线双亲委派、三色标记及 OpenTelemetry Trace 瀑布图（定位 Full GC STW 与锁竞争瓶颈）',
-    v2LabIdea: '原理与链路排障路径已闭环',
+    id: 'olap-streaming',
+    domain: '实时数据 CDC / Kafka / Flink / ClickHouse',
+    tier: '架构与差异化',
+    jdRange: '中高（中大型电商/风控/金融）',
+    jdScore: 76,
+    coverageScore: 80,
+    depthScore: 76,
+    modules: 2,
+    status: 'growing',
+    honestNote: '已覆盖 Kafka/RocketMQ 可靠性与 CDC → Flink Watermark → ClickHouse 链路；但仍缺少 Flink SQL 与真实背压压测。',
+    roles: ['all', 'senior'],
+    targetTopic: 'olap',
+    targetAnchor: 'olap-pipeline',
+  },
+  {
+    id: 'ha-sysdesign',
+    domain: '高并发秒杀、多活、系统设计与容量',
+    tier: '架构与差异化',
+    jdRange: '3–5 年+ 大厂分水岭',
+    jdScore: 86,
+    coverageScore: 88,
+    depthScore: 84,
+    modules: 5,
+    status: 'strong',
+    honestNote: 'v4 全面重写秒杀、多活、舱壁 BBR 与容量拐点曲线，并新增 IM/Feed/时间轮沙盘；实际容量仍依赖真实压测校准。',
+    roles: ['all', 'senior'],
+    targetTopic: 'sysdesign',
+    targetAnchor: 'sd-im',
+  },
+  {
+    id: 'jvm-obs',
+    domain: 'JVM 回收与线上排障（Arthas / OTel）',
+    tier: '中高级分水岭',
+    jdRange: '高频（故障排查与 P99 治理）',
+    jdScore: 82,
+    coverageScore: 82,
+    depthScore: 78,
+    modules: 3,
+    status: 'growing',
+    honestNote: '覆盖类加载、三色标记与 OTel Trace 瀑布图/Arthas 定位；局限：纯前端无法执行真实 Heap Dump 解析或 JFR 录制。',
     roles: ['all', 'senior'],
     targetTopic: 'obs',
     targetAnchor: 'obs-trace',
   },
   {
-    id: 'netty-rpc',
-    domain: 'Netty Reactor、RPC 与 Dubbo',
-    tier: '架构与差异化',
-    jdRange: '中高（大厂基础架构/中间件）',
-    jdScore: 56,
-    v1Modules: 2,
-    v1Score: 92,
-    status: 'covered',
-    missingPoints: '已上线主从 Reactor、粘包拆包、Java 21 虚拟线程（Loom）及 Dubbo SPI 扩展点与一致性哈希虚拟节点',
-    v2LabIdea: '网络与可扩展 RPC 架构已闭环',
-    roles: ['all', 'senior'],
-    targetTopic: 'ext',
-    targetAnchor: 'ext-spi',
-  },
-  {
-    id: 'es',
-    domain: 'Elasticsearch 倒排索引与检索调优',
-    tier: '架构与差异化',
-    jdRange: '中频（搜索/日志/订单检索场景）',
-    jdScore: 50,
-    v1Modules: 1,
-    v1Score: 85,
-    status: 'covered',
-    missingPoints: '已上线 FST 倒排表、Refresh/Translog/Flush 准实时机制与 search_after 深分页对比',
-    v2LabIdea: '核心内核已闭环',
-    roles: ['all', 'mid', 'senior'],
-    targetTopic: 'es',
-    targetAnchor: 'es-inverted',
+    id: 'cloud-native',
+    domain: 'Docker / K8s 云原生与发布治理',
+    tier: '中高级分水岭',
+    jdRange: '中高（Docker 71.1% / K8s 28.5%）',
+    jdScore: 74,
+    coverageScore: 72,
+    depthScore: 68,
+    modules: 1,
+    status: 'caveat',
+    honestNote: '诚实提醒：目前仅 1 个模块覆盖探针与优雅停机防 502，缺少 HPA 弹性、Service Mesh/Envoy 与 GitOps 灰度发布。',
+    roles: ['all', 'mid', 'senior', 'ai'],
+    targetTopic: 'k8s',
+    targetAnchor: 'k8s-graceful',
   },
   {
     id: 'ai-eng',
-    domain: 'AI 工程化（Spring AI / RAG / 向量库）',
-    tier: '2025-2026 新增长',
-    jdRange: '增速最快（大厂与 SaaS 差异化溢价项）',
-    jdScore: 62,
-    v1Modules: 1,
-    v1Score: 82,
-    status: 'covered',
-    missingPoints: '已上线 RAG 文档切片重叠率、余弦相似度召回、Rerank 精排与 Spring AI Prompt 组装',
-    v2LabIdea: '核心链路已闭环',
+    domain: 'AI 工程化（RAG / MCP / Agent 工作流）',
+    tier: '2025–2026 新核心',
+    jdRange: '增速最快（溢价核心项）',
+    jdScore: 78,
+    coverageScore: 84,
+    depthScore: 80,
+    modules: 2,
+    status: 'strong',
+    honestNote: 'v4 补齐 MCP 协议交互时序、Tool Calling 循环、Token 预算与 SSE 背压；评测指标与安全护栏仍在持续演进。',
     roles: ['all', 'ai', 'senior'],
-    targetTopic: 'ai',
-    targetAnchor: 'spring-ai-rag',
+    targetTopic: 'mcp',
+    targetAnchor: 'mcp-flow',
   },
 ];
 
@@ -301,37 +236,37 @@ const COMPANY_PROFILES: CompanyProfile[] = [
     id: 'bytedance',
     name: '字节跳动',
     businessFocus: '基础架构 · 飞书 · 火山引擎 · 电商商业化 · 大模型工程',
-    jdKeywords: ['数据结构与算法', '手撕代码', '高并发', 'AI Infra', '向量检索', 'Agent 后端'],
-    emphasis: '重计算机基础（OS/网络/算法），Java 需求集中在火山引擎、飞书及商业化团队，近年大模型后端岗位增长显著。',
-    v1Ready: ['HashMap / ConcurrentHashMap', '线程池 / AQS / volatile', 'MySQL B+ 树 / Redis 跳表'],
-    v2Urgent: ['Netty / epoll / RPC', 'Kafka 高吞吐与零拷贝', 'RAG / 向量检索工程化'],
+    jdKeywords: ['算法与网络', '高并发', 'AI Infra', 'MCP/Agent', '向量检索', '实时数仓'],
+    emphasis: '重计算机基础（OS/网络/算法），Java 需求集中在火山引擎、飞书及商业化团队，对实时链路与大模型后端要求上升。',
+    ready: ['TCP/TLS 1.3 状态机', 'CHM / 线程池 / AQS', 'ClickHouse 列式与 Flink 水位线'],
+    focusNext: ['LeetCode 中高频手撕', '真实 Linux epoll 与火焰图', '大规模在线压测经验'],
   },
   {
     id: 'alibaba',
     name: '阿里巴巴',
-    businessFocus: '淘天电商 · 阿里云 · 菜鸟 · 高德 · 交易与大促核心链路',
-    jdKeywords: ['大促高并发', '高可用容灾', '资金安全', '分布式中间件', 'JVM 调优', 'Dubbo / RocketMQ'],
-    emphasis: '极度看重业务抽象能力、高并发压测稳定性、分布式事务与中间件源码级排错经验。',
-    v1Ready: ['synchronized / 锁升级', 'GC 三色标记', 'ConcurrentHashMap 协同扩容'],
-    v2Urgent: ['RocketMQ 事务消息与防丢', 'Seata AT / TCC 分布式事务', 'Sentinel 限流与熔断降级'],
+    businessFocus: '淘天电商 · 阿里云 · 菜鸟 · 交易与大促核心链路',
+    jdKeywords: ['大促秒杀', '异地多活', '资金安全', '中间件内核', 'Dubbo / RocketMQ', 'JVM 调优'],
+    emphasis: '极度看重业务抽象能力、高并发压测稳定性、分布式事务与源码级排错经验。',
+    ready: ['百万秒杀与分段库存', '异地多活防脑裂切流', 'Dubbo SPI 与一致性哈希'],
+    focusNext: ['真实大促容量压测案例', '复杂电商 DDD 建模', '多机房容灾演练复盘'],
   },
   {
     id: 'meituan',
     name: '美团',
     businessFocus: '外卖履约 · 到店酒旅 · 营销结算 · 供应链 · LBS',
-    jdKeywords: ['高并发交易', '资金安全', '容灾降级', '防刷限流', 'MySQL 调优', '缓存一致性'],
-    emphasis: '偏好结合真实交易、外卖调度、结算场景追问容灾方案、慢 SQL 治理与缓存双写一致性。',
-    v1Ready: ['LinkedHashMap / LRU', 'ThreadLocal 泄漏治理', 'MySQL B+ 树回表'],
-    v2Urgent: ['MySQL MVCC 与间隙锁', 'Redis 穿透/击穿/雪崩与双写', 'Spring Cloud 服务治理'],
+    jdKeywords: ['交易一致性', '防刷限流', 'MySQL 调优', '缓存双写', 'Spring 坑', '可观测性'],
+    emphasis: '偏好结合真实交易、履约调度与结算场景追问容灾降级、慢 SQL 治理与缓存双写一致性。',
+    ready: ['MySQL MVCC/2PC/LRU', 'Redis 灾难与锁时间轴', 'Spring 事务失效与连接池'],
+    focusNext: ['LBS/GeoHash 空间索引', '真实慢 SQL 执行计划排查', '高并发结算对账设计'],
   },
   {
     id: 'tencent',
     name: '腾讯',
-    businessFocus: '云服务 · 视频 · 游戏后台 · 电商与 AI 语音/模型服务',
-    jdKeywords: ['工程规范', '稳定性', '云原生 K8s', 'Docker', '分布式存储', 'AI 服务后台'],
-    emphasis: '强调“又快又稳”的代码质量与工程素养，云原生容器编排（K8s/Docker）与模型服务后台需求持续释放。',
-    v1Ready: ['双亲委派与类加载隔离', 'Redis 渐进式 rehash', 'ThreadPoolExecutor ctl 状态机'],
-    v2Urgent: ['K8s 探针 / 滚动发布 / 优雅停机', 'Spring Boot 3 自动装配与微服务', 'AI API 网关与流式可观测性'],
+    businessFocus: '云服务 · 视频 · 游戏后台 · IM 与 AI 服务后台',
+    jdKeywords: ['IM/Feed', '稳定性', '云原生 K8s', 'OAuth 安全', '分布式存储', 'AI 网关'],
+    emphasis: '强调工程规范、网络功底、云原生稳定性与海量连接处理能力。',
+    ready: ['IM 读/写扩散与 Feed 推拉', 'Security/OAuth 2.1 + PKCE', 'K8s 优雅停机与 Netty'],
+    focusNext: ['K8s HPA 与 Mesh 深挖', 'Protobuf 协议演化', 'Linux 内核调优'],
   },
 ];
 
@@ -346,88 +281,88 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
   const filteredGaps = JD_DOMAIN_GAPS.filter((item) => item.roles.includes(roleFilter));
   const company = COMPANY_PROFILES.find((c) => c.id === selectedCompany) ?? COMPANY_PROFILES[0];
 
-  const totalV1Modules = 32; // 13 v1 + 9 v2 + 10 v3 (Waves 1-3)
-  const v1CollectionConcurrencyModules = 9; // 4 collections + 5 JUC
-  const v1CollectionConcurrencyShare = Math.round((v1CollectionConcurrencyModules / totalV1Modules) * 100);
-  const gapCount = JD_DOMAIN_GAPS.filter((d) => d.status === 'gap').length;
-  const partialCount = JD_DOMAIN_GAPS.filter((d) => d.status === 'partial').length;
+  const totalStudyModules = 40;
+  const collectionJucModules = 9;
+  const share = Math.round((collectionJucModules / totalStudyModules) * 100);
+  const avgDepth = Math.round(
+    JD_DOMAIN_GAPS.reduce((s, d) => s + d.depthScore, 0) / JD_DOMAIN_GAPS.length
+  );
+  const caveatCount = JD_DOMAIN_GAPS.filter((d) => d.status !== 'strong').length;
 
   return (
-    <div id="jd-overview" className="max-w-[1320px] mx-auto px-6 py-12 space-y-12">
-      {/* Hero Header */}
+    <div id="jd-overview" className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10 sm:space-y-12">
+      {/* Hero */}
       <section className="max-w-4xl">
-        <div className="text-xs font-medium text-[#64748B] mb-2">
-          JD 需求洞察与缺口审计 · 校准 v2 扩展方向
+        <div className="text-xs font-mono font-medium text-[#64748B] mb-2">
+          v4 诚实市场审计 · 区分「覆盖了名词」与「真正有深度」
         </div>
-        <h1 className="text-[clamp(1.9rem,3.4vw,2.9rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
-          用真实招聘需求审计我们的「经典面试地图」
+        <h1 className="text-[clamp(1.65rem,3.4vw,2.85rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
+          用 2025–2026 真实招聘标尺重新审计 Dancing Java
         </h1>
-        <p className="mt-3 text-[15px] leading-[1.7] text-[#475569] max-w-[70ch]">
-          Dancing Java 初期把约 69%（9 / 13）的专题集中在「集合 + JUC 并发」；随着 v2 与 v3 三波专家架构专题（中间件内核、高并发高可用、可扩展/可观测/容量规划）全部上线，该占比已健康回落至{' '}
-          <strong className="text-[#0F172A]">{v1CollectionConcurrencyShare}%</strong>（{v1CollectionConcurrencyModules} / {totalV1Modules}），
-          核心 JD 能力域已实现 <strong className="text-[#0F766E]">0 空白全覆盖</strong>。
+        <p className="mt-3 text-[14.5px] sm:text-[15px] leading-[1.72] text-[#475569] max-w-[70ch]">
+          之前的版本一度把「有页面」等同于「已覆盖」，低估了工程深度差异与 PostgreSQL、安全、网络、实时 OLAP、MCP 等市场硬需求。
+          本页撤回失实的“零盲区”宣称，并列展示 <strong className="text-[#0F172A]">JD 需求强度 / 广度覆盖 / 实际深度</strong> 以及纯前端教学的客观边界。
         </p>
       </section>
 
-      {/* Methodology & Honesty Strip */}
-      <section className="bg-white border border-[#E2E6EC] rounded-lg p-5">
+      {/* Honesty Notice */}
+      <section className="bg-white border border-[#E2E6EC] rounded-lg p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <Radar className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" />
           <div className="space-y-1.5 text-xs leading-relaxed text-[#475569]">
-            <div className="font-semibold text-[#0F172A] text-sm">数据来源与口径说明（拒绝编造爬虫样本量）</div>
+            <div className="font-semibold text-[#0F172A] text-sm">数据来源与诚实边界声明</div>
             <p>
-              本页严格区分两层可追溯依据：
               <span className="font-semibold text-[#0F172A]">① 量化基准</span> 取自公开全球调研与生产遥测
               （Stack Overflow Developer Survey 2025、New Relic State of the Java Ecosystem 2024）；
-              <span className="font-semibold text-[#0F172A]">② 国内 JD 需求分层</span> 综合腾讯、京东、美团、字节跳动、阿里巴巴公开岗位描述及行业汇总分析，
-              采用「分层热度区间 + 缺口审计评分」，不虚构未执行的私有爬虫精确条数。
+              <span className="font-semibold text-[#0F172A]"> ② 深度与广度打分</span> 为对照真实国内大厂/海外中高级 JD 的工程自审评分（非虚构爬虫精确样本条数）；
+              <span className="font-semibold text-[#0F172A]"> ③ 平台物理局限</span>：纯浏览器应用无法代替真实压测、Heap Dump 二进制解析、Linux 内核抓包与手撕算法白板训练。
             </p>
           </div>
         </div>
       </section>
 
-      {/* Summary KPI Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      {/* KPI Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
-          <div className="text-xs text-[#64748B]">当前集合 + 并发占比</div>
-          <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#0F766E]">
-            {v1CollectionConcurrencyModules} / {totalV1Modules} ({v1CollectionConcurrencyShare}%)
+          <div className="text-[11px] sm:text-xs text-[#64748B]">集合 + 并发占比</div>
+          <div className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#0F766E]">
+            {collectionJucModules}/{totalStudyModules} ({share}%)
           </div>
-          <div className="mt-1 text-[11px] text-[#64748B]">已从初期 69% 收敛至专家均衡结构</div>
+          <div className="mt-1 text-[11px] text-[#64748B]">已从早期 69% 回归均衡结构</div>
         </div>
         <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
-          <div className="text-xs text-[#64748B]">剩余空白域</div>
-          <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#0F766E]">
-            {gapCount} 大域
+          <div className="text-[11px] sm:text-xs text-[#64748B]">全站平均深度自审</div>
+          <div className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#1D4ED8]">
+            {avgDepth} / 100
           </div>
-          <div className="mt-1 text-[11px] text-[#64748B]">JD 核心域已实现零空白覆盖</div>
+          <div className="mt-1 text-[11px] text-[#64748B]">重写 v3 薄壳后大幅抬升</div>
         </div>
         <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
-          <div className="text-xs text-[#64748B]">仅覆盖局部的域</div>
-          <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#1D4ED8]">
-            {partialCount} 大域
+          <div className="text-[11px] sm:text-xs text-[#64748B]">仍有明显局限域</div>
+          <div className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#B45309]">
+            {caveatCount} 大域
           </div>
-          <div className="mt-1 text-[11px] text-[#64748B]">全部 12 大核心域均已达到高覆盖度</div>
+          <div className="mt-1 text-[11px] text-[#64748B]">K8s Mesh / 真实排查 / 压测</div>
         </div>
         <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
-          <div className="text-xs text-[#64748B]">版本代际迁移信号</div>
-          <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#0F766E]">
+          <div className="text-[11px] sm:text-xs text-[#64748B]">JDK 代际信号</div>
+          <div className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#0F766E]">
             Java 17 (~35%)
           </div>
-          <div className="mt-1 text-[11px] text-[#64748B]">已反超 Java 8/11（Spring Boot 3 推动）</div>
+          <div className="mt-1 text-[11px] text-[#64748B]">新项目加速向 21+ 虚拟线程演进</div>
         </div>
       </section>
 
-      {/* Gap Matrix: JD Demand vs v1 Coverage */}
+      {/* Matrix */}
       <section id="jd-gap" className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="text-xs font-mono text-[#1D4ED8] font-medium flex items-center gap-1.5">
               <BarChart3 className="w-3.5 h-3.5" />
-              核心缺口矩阵
+              覆盖度 vs 真实深度审计矩阵
             </div>
             <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
-              真实 JD 需求强度 vs Dancing Java v1 覆盖率
+              不止看“有没有页面”，更要看“能不能扛住三轮追问”
             </h2>
           </div>
 
@@ -438,10 +373,10 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           >
             {(
               [
-                { id: 'all', label: '全部岗位' },
-                { id: 'mid', label: '1-3 年中级' },
-                { id: 'senior', label: '3-5 年+ 大厂' },
-                { id: 'ai', label: 'AI + Java 复合' },
+                { id: 'all', label: '全部' },
+                { id: 'mid', label: '1–3 年' },
+                { id: 'senior', label: '3–5 年+' },
+                { id: 'ai', label: 'AI 复合' },
               ] as Array<{ id: RoleFilter; label: string }>
             ).map((tab) => (
               <button
@@ -462,135 +397,106 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           </div>
         </div>
 
-        {/* Legend */}
-        <div className="px-6 py-2.5 border-b border-[#E2E6EC] bg-white flex flex-wrap items-center gap-6 text-[11px] text-[#64748B]">
+        <div className="px-4 sm:px-6 py-2.5 border-b border-[#E2E6EC] bg-white flex flex-wrap items-center gap-4 text-[11px] text-[#64748B]">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-2 rounded-xs bg-[#1D4ED8]" />
-            真实 JD 需求强度（相对指数）
+            JD 市场需求
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-2 rounded-xs bg-[#0F766E]" />
-            v1 现有覆盖度
+            知识覆盖度
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[#B91C1C]">
-            <AlertTriangle className="w-3 h-3" />
-            两条柱差距越大 = v2 扩建 ROI 越高
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-2 rounded-xs bg-[#B45309]" />
+            实际交互深度（自审）
           </span>
         </div>
 
         <div className="divide-y divide-[#E2E6EC]">
-          {filteredGaps.map((item) => {
-            const delta = Math.max(0, item.jdScore - item.v1Score);
-            return (
-              <div
-                key={item.id}
-                className="px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center hover:bg-[#F8FAFC]/60 transition-colors"
-              >
-                <div className="lg:col-span-4 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                    <span
-                      className={`font-semibold ${
-                        item.status === 'gap'
-                          ? 'text-[#B91C1C]'
-                          : item.status === 'partial'
-                            ? 'text-[#B45309]'
-                            : 'text-[#0F766E]'
-                      }`}
-                    >
-                      {item.status === 'gap'
-                        ? '重大盲区'
-                        : item.status === 'partial'
-                          ? '局部覆盖'
-                          : '已充分覆盖'}
-                    </span>
-                    <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                    <span className="text-[#64748B]">{item.tier}</span>
-                  </div>
-                  <div className="text-sm font-semibold text-[#0F172A]">{item.domain}</div>
-                  <div className="text-[11px] font-mono text-[#64748B]">{item.jdRange}</div>
+          {filteredGaps.map((item) => (
+            <div
+              key={item.id}
+              className="px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center hover:bg-[#F8FAFC]/60 transition-colors"
+            >
+              <div className="lg:col-span-4 space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span
+                    className={`font-semibold ${
+                      item.status === 'caveat'
+                        ? 'text-[#B91C1C]'
+                        : item.status === 'growing'
+                          ? 'text-[#B45309]'
+                          : 'text-[#0F766E]'
+                    }`}
+                  >
+                    {item.status === 'caveat'
+                      ? '仍偏薄'
+                      : item.status === 'growing'
+                        ? '持续深化中'
+                        : '深度扎实'}
+                  </span>
+                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                  <span className="text-[#64748B]">{item.tier}</span>
+                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                  <span className="font-mono text-[#64748B]">{item.modules} 模块</span>
                 </div>
+                <div className="text-sm font-semibold text-[#0F172A]">{item.domain}</div>
+                <div className="text-[11px] font-mono text-[#64748B]">{item.jdRange}</div>
+              </div>
 
-                {/* Comparison Bars */}
-                <div className="lg:col-span-4 space-y-2">
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#475569] font-mono tabular-nums">
-                      <span>JD 需求强度</span>
-                      <span>{item.jdScore}</span>
-                    </div>
-                    <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
+              <div className="lg:col-span-4 space-y-1.5">
+                {[
+                  { label: 'JD 需求', val: item.jdScore, color: '#1D4ED8' },
+                  { label: '广度覆盖', val: item.coverageScore, color: '#0F766E' },
+                  { label: '实测深度', val: item.depthScore, color: '#B45309' },
+                ].map((bar) => (
+                  <div key={bar.label} className="grid grid-cols-[54px_1fr_30px] items-center gap-2 text-[11px]">
+                    <span className="text-[#64748B]">{bar.label}</span>
+                    <div className="h-1.5 bg-[#F1F5F9] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#1D4ED8] rounded-full transition-all duration-300"
-                        style={{ width: `${item.jdScore}%` }}
+                        className="h-full rounded-full"
+                        style={{ width: `${bar.val}%`, backgroundColor: bar.color }}
                       />
                     </div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#475569] font-mono tabular-nums">
-                      <span>v1 覆盖度（{item.v1Modules} 模块）</span>
-                      <span>{item.v1Score}%</span>
-                    </div>
-                    <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          item.status === 'covered'
-                            ? 'bg-[#0F766E]'
-                            : item.status === 'partial'
-                              ? 'bg-[#B45309]'
-                              : 'bg-[#CBD5E1]'
-                        }`}
-                        style={{ width: `${Math.max(item.v1Score, 2)}%` }}
-                      />
-                    </div>
-                  </div>
-                  {delta >= 40 && (
-                    <div className="text-[11px] font-mono text-[#B91C1C]">
-                      缺口差值：{delta} 分（高优先级补齐）
-                    </div>
-                  )}
-                </div>
-
-                {/* Missing Points & Action */}
-                <div className="lg:col-span-4 flex flex-col gap-2">
-                  <p className="text-xs leading-relaxed text-[#475569]">{item.missingPoints}</p>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] text-[#64748B]">
-                      建议实验：<span className="text-[#0F172A]">{item.v2LabIdea}</span>
+                    <span className="font-mono tabular-nums text-[#334155] text-right">
+                      {bar.val}
                     </span>
-                    {item.targetTopic && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigateTopic(item.targetTopic!, item.targetAnchor)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:text-[#1E40AF] cursor-pointer whitespace-nowrap"
-                      >
-                        看现有实验
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
                   </div>
+                ))}
+              </div>
+
+              <div className="lg:col-span-4 flex flex-col gap-2">
+                <p className="text-xs leading-relaxed text-[#475569]">{item.honestNote}</p>
+                <div className="flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTopic(item.targetTopic, item.targetAnchor)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:text-[#1E40AF] cursor-pointer whitespace-nowrap"
+                  >
+                    打开对应实验
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Global Survey Benchmarks & JVM Telemetry */}
+      {/* Benchmarks */}
       <section id="jd-benchmarks" className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-[#E2E6EC] rounded-lg p-6">
+        <div className="lg:col-span-7 bg-white border border-[#E2E6EC] rounded-lg p-5 sm:p-6">
           <div className="text-xs font-mono text-[#1D4ED8] font-medium mb-1">
             Stack Overflow Developer Survey 2025
           </div>
-          <h2 className="text-base font-bold text-[#0F172A] mb-1">
-            全球后端基础设施与技术栈使用率锚点
-          </h2>
+          <h2 className="text-base font-bold text-[#0F172A] mb-1">全球后端技术栈使用率锚点</h2>
           <p className="text-xs text-[#64748B] mb-5">
-            注：全球样本中 PostgreSQL（58.2%）高于 MySQL（39.6%），而国内互联网 Java JD 仍以 MySQL 为主。
+            PostgreSQL（58.2%）明显高于 MySQL（39.6%），这正是 v4 补齐 PostgreSQL 与 pgvector 的直接原因。
           </p>
-
           <div className="space-y-3.5">
             {GLOBAL_SURVEY_METRICS.map((metric) => (
               <div key={metric.name} className="space-y-1">
-                <div className="flex items-baseline justify-between gap-4">
+                <div className="flex items-baseline justify-between gap-3">
                   <div className="flex items-baseline gap-2 min-w-0">
                     <span className="text-sm font-semibold font-mono text-[#0F172A]">
                       {metric.name}
@@ -601,13 +507,10 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
                     {metric.value.toFixed(1)}%
                   </span>
                 </div>
-                <div className="h-2.5 bg-[#F1F5F9] rounded-full overflow-hidden">
+                <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full"
-                    style={{
-                      width: `${(metric.value / metric.maxValue) * 100}%`,
-                      backgroundColor: metric.color,
-                    }}
+                    style={{ width: `${(metric.value / metric.maxValue) * 100}%`, backgroundColor: metric.color }}
                   />
                 </div>
               </div>
@@ -615,18 +518,15 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-[#E2E6EC] rounded-lg p-6 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-white border border-[#E2E6EC] rounded-lg p-5 sm:p-6 flex flex-col justify-between">
           <div>
             <div className="text-xs font-mono text-[#0F766E] font-medium mb-1">
               New Relic State of the Java Ecosystem 2024
             </div>
-            <h2 className="text-base font-bold text-[#0F172A] mb-1">
-              生产环境 JDK 版本分布
-            </h2>
+            <h2 className="text-base font-bold text-[#0F172A] mb-1">生产环境 JDK 版本分布</h2>
             <p className="text-xs text-[#64748B] mb-5">
-              Spring Boot 3 强制要求 Java 17+，推动老系统从 JDK 8 向 17/21 迁移。
+              Spring Boot 3 推动 Java 17/21 替代 Java 8，纯讲 JDK 8 八股已落后于真实生产。
             </p>
-
             <div className="space-y-4">
               {JVM_VERSION_METRICS.map((row) => (
                 <div key={row.version} className="space-y-1">
@@ -634,7 +534,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
                     <span className="font-mono font-semibold text-[#0F172A]">{row.version}</span>
                     <span className="font-mono tabular-nums text-[#475569]">~{row.share}%</span>
                   </div>
-                  <div className="h-2.5 bg-[#F1F5F9] rounded-full overflow-hidden">
+                  <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full"
                       style={{ width: `${row.share * 2.4}%`, backgroundColor: row.color }}
@@ -646,25 +546,25 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-[#E2E6EC] text-xs leading-relaxed text-[#475569]">
-            <span className="font-semibold text-[#0F172A]">内容启示：</span>
-            只讲 JDK 8 的 HashMap 已落后于生产现实，v2 需要补入
-            <span className="font-mono text-[#0F172A]"> Spring Boot 3 / Java 21 虚拟线程</span>
-            的对比实验。
+          <div className="mt-6 pt-4 border-t border-[#E2E6EC] text-xs text-[#B91C1C] flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              站外仍需补足的硬功：手撕算法、真实 Linux/K8s 集群排障与真实项目压测数字复盘。
+            </span>
           </div>
         </div>
       </section>
 
-      {/* Big-Tech JD Archetype Explorer */}
+      {/* Big-Tech Profiles */}
       <section id="jd-companies" className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="text-xs font-mono text-[#1D4ED8] font-medium flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5" />
-              大厂 JD 侧重画像对照
+              大厂 JD 画像与站外补强提示
             </div>
             <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
-              不同业务基因的 Java 后端招聘差异
+              不同业务基因的考核重点差异
             </h2>
           </div>
 
@@ -686,28 +586,25 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           </div>
         </div>
 
-        <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="space-y-3">
             <div className="text-xs text-[#64748B]">代表业务场景</div>
             <div className="text-sm font-semibold text-[#0F172A] leading-relaxed">
               {company.businessFocus}
             </div>
             <p className="text-xs text-[#475569] leading-relaxed">{company.emphasis}</p>
-            <div className="pt-2">
-              <div className="text-[11px] text-[#64748B] mb-1.5">JD 高频关键词</div>
-              <div className="text-xs font-mono text-[#0F172A] leading-relaxed">
-                {company.jdKeywords.join(' · ')}
-              </div>
+            <div className="text-xs font-mono text-[#0F172A] leading-relaxed pt-1">
+              {company.jdKeywords.join(' · ')}
             </div>
           </div>
 
-          <div className="p-4 bg-[#F8FAFC] border border-[#E2E6EC] rounded-md space-y-2.5">
+          <div className="p-4 bg-[#F8FAFC] border border-[#E2E6EC] rounded-md space-y-2">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              v1 已有交互实验可直接准备
+              本站可直接练透的专题
             </div>
-            <ul className="space-y-2 text-xs text-[#334155]">
-              {company.v1Ready.map((text) => (
+            <ul className="space-y-1.5 text-xs text-[#334155]">
+              {company.ready.map((text) => (
                 <li key={text} className="flex items-start gap-2">
                   <span className="font-mono text-[#0F766E]">+</span>
                   <span>{text}</span>
@@ -716,69 +613,19 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
             </ul>
           </div>
 
-          <div className="p-4 bg-[#FEF2F2]/60 border border-[#FECACA] rounded-md space-y-2.5">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B91C1C]">
+          <div className="p-4 bg-[#FFFBEB]/60 border border-[#FDE68A] rounded-md space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
               <Compass className="w-3.5 h-3.5" />
-              对照 JD 最急需补齐的 v2 专题
+              需结合真实项目与站外补强
             </div>
-            <ul className="space-y-2 text-xs text-[#334155]">
-              {company.v2Urgent.map((text) => (
+            <ul className="space-y-1.5 text-xs text-[#334155]">
+              {company.focusNext.map((text) => (
                 <li key={text} className="flex items-start gap-2">
-                  <span className="font-mono text-[#B91C1C]">!</span>
+                  <span className="font-mono text-[#B45309]">!</span>
                   <span>{text}</span>
                 </li>
               ))}
             </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* Recommended Execution Order */}
-      <section className="bg-white border border-[#E2E6EC] rounded-lg p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-          <div>
-            <div className="text-xs font-mono text-[#1D4ED8] font-medium">基于 ROI 的 v2 扩建建议</div>
-            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
-              建议按「JD 覆盖缺口 × 面试追问深度」分三波推进
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTopic('roadmap', 'roadmap-v2')}
-            className="shrink-0 px-3.5 py-2 rounded-md border border-[#1D4ED8] text-[#1D4ED8] hover:bg-[#1D4ED8] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-          >
-            查看完整 v2 路线图
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="border border-[#E2E6EC] rounded-md p-4 space-y-2">
-            <div className="text-[11px] font-mono font-semibold text-[#B91C1C]">第一波 · 补齐 90%+ 必考盲区</div>
-            <div className="text-sm font-bold text-[#0F172A]">数据库事务 · 缓存 · Spring</div>
-            <p className="text-xs text-[#475569] leading-relaxed">
-              1. MySQL MVCC 版本链与间隙锁防幻读<br />
-              2. Redis 穿透/击穿/雪崩与双写一致性<br />
-              3. Spring IoC 三级缓存与 Boot 3 自动装配
-            </p>
-          </div>
-          <div className="border border-[#E2E6EC] rounded-md p-4 space-y-2">
-            <div className="text-[11px] font-mono font-semibold text-[#B45309]">第二波 · 中高级分布式分水岭</div>
-            <div className="text-sm font-bold text-[#0F172A]">消息队列 · 分布式事务 · 限流治理</div>
-            <p className="text-xs text-[#475569] leading-relaxed">
-              4. Kafka / RocketMQ 可靠性与零拷贝<br />
-              5. Seata AT / TCC 与事务消息状态机<br />
-              6. Nacos CP/AP 与 Sentinel 滑动窗口限流
-            </p>
-          </div>
-          <div className="border border-[#E2E6EC] rounded-md p-4 space-y-2">
-            <div className="text-[11px] font-mono font-semibold text-[#0F766E]">第三波 · 2025-2026 溢价与云原生</div>
-            <div className="text-sm font-bold text-[#0F172A]">K8s · 虚拟线程 · AI 工程化</div>
-            <p className="text-xs text-[#475569] leading-relaxed">
-              7. K8s 探针、滚动更新与优雅停机<br />
-              8. Netty Reactor 与 Java 21 虚拟线程<br />
-              9. Spring AI + RAG 向量检索重排链路
-            </p>
           </div>
         </div>
       </section>
