@@ -13,6 +13,9 @@ import { EqualityContractLab } from './components/EqualityContractLab';
 import { SourceReference } from './components/SourceReference';
 import { ConcurrentHashMapLab } from './components/ConcurrentHashMapLab';
 import { LinkedHashMapLab } from './components/LinkedHashMapLab';
+import { ThreadPoolLab } from './components/ThreadPoolLab';
+import { AqsLockLab } from './components/AqsLockLab';
+import { InterviewRoadmap } from './components/InterviewRoadmap';
 import {
   buildPutTrace,
   cloneMapState,
@@ -25,6 +28,11 @@ import {
 } from './lib/hashmapSim';
 
 const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
+  {
+    id: 'roadmap',
+    label: '面试路线图',
+    subtitle: '按 P0 / P1 / P2 频率组织的交互式学习地图',
+  },
   {
     id: 'hashmap',
     label: 'HashMap',
@@ -39,6 +47,16 @@ const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
     id: 'linked',
     label: 'LinkedHashMap & LRU',
     subtitle: '双层链表 · 访问顺序 · 缓存淘汰',
+  },
+  {
+    id: 'threadpool',
+    label: 'ThreadPoolExecutor',
+    subtitle: '调度顺序 · 拒绝策略 · 32 位 ctl 状态机',
+  },
+  {
+    id: 'aqs',
+    label: 'AQS & ReentrantLock',
+    subtitle: 'CLH 同步队列 · 公平插队 · 可重入',
   },
 ];
 
@@ -218,16 +236,37 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleNavigateFromRoadmap = (topic: TopicId, anchor?: string) => {
+    setActiveTopic(topic);
+    if (anchor) {
+      window.setTimeout(() => {
+        const el = document.getElementById(anchor);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleStartHeaderDemo = () => {
-    if (activeTopic === 'hashmap') {
+    if (activeTopic === 'roadmap') {
+      handleSwitchTopic('hashmap');
+    } else if (activeTopic === 'hashmap') {
       const el = document.getElementById('structure');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       handleTriggerCollision();
     } else if (activeTopic === 'concurrent') {
       const el = document.getElementById('chm-race');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
+    } else if (activeTopic === 'linked') {
       const el = document.getElementById('lhm-structure');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'threadpool') {
+      const el = document.getElementById('tp-flow');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      const el = document.getElementById('aqs-queue');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
@@ -305,9 +344,17 @@ export default function App() {
           </>
         )}
 
+        {activeTopic === 'roadmap' && (
+          <InterviewRoadmap onNavigateTopic={handleNavigateFromRoadmap} />
+        )}
+
         {activeTopic === 'concurrent' && <ConcurrentHashMapLab />}
 
         {activeTopic === 'linked' && <LinkedHashMapLab />}
+
+        {activeTopic === 'threadpool' && <ThreadPoolLab />}
+
+        {activeTopic === 'aqs' && <AqsLockLab />}
       </main>
 
       <footer className="border-t border-[#E2E6EC] bg-white">

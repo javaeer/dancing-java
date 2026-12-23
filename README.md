@@ -1,6 +1,6 @@
-# Dancing Java · Java 集合与并发原理图解
+# Dancing Java · Java 经典面试题原理图解
 
-基于 **JDK 8** 规范构建的交互式动画与可视化教学平台。已完成 **Java Map 三部曲** 全部三大交互专题：**`HashMap`**、**`ConcurrentHashMap`** 与 **`LinkedHashMap & LRU`**，通过分步动画、位级二进制矩阵、锁粒度对比与实时缓存模拟，系统化拆解核心底层原理。
+基于 **JDK 8** 规范构建的交互式动画与可视化教学平台。围绕 **高频经典面试题** 制定完整学习路线图，已上线 **5 大交互实验模块**：`HashMap`、`ConcurrentHashMap`、`LinkedHashMap & LRU`、`ThreadPoolExecutor` 与 `AQS & ReentrantLock`。
 
 > 仓库地址：[javaeer/dancing-java](https://github.com/javaeer/dancing-java)
 
@@ -116,17 +116,36 @@
         ├── EqualityContractLab.tsx   # 专题一 / 第 05 章：==、equals 与 hashCode 内存及 HashMap 事故动画
         ├── SourceReference.tsx       # 专题一 / 附录：JDK 8 HashMap 核心源码对照面板
         ├── ConcurrentHashMapLab.tsx  # 专题二：并发事故、锁粒度演进、协同扩容与 CHM 源码对照
-        └── LinkedHashMapLab.tsx      # 专题三：双层结构、LRU 缓存模拟与 Map 横向选型表
+        ├── LinkedHashMapLab.tsx      # 专题三：双层结构、LRU 缓存模拟与 Map 横向选型表
+        ├── ThreadPoolLab.tsx         # 专题四：线程池四步调度、拒绝策略、ctl 32 位状态机
+        ├── AqsLockLab.tsx            # 专题五：AQS volatile state、CLH 队列与公平/非公平插队
+        └── InterviewRoadmap.tsx      # 面试路线图：P0/P1/P2 分级地图与一键跳转
 ```
 
 ---
 
-## 扩展规划（Roadmap）
+## 经典面试题扩展路线图（Roadmap）
 
-- [x] **Java Map 三部曲**：`HashMap`、`ConcurrentHashMap`、`LinkedHashMap & LRU`
-- [ ] **`TreeMap` 红黑树专题**：左旋、右旋、变色与自平衡插入动画
-- [ ] **Java List 与写时复制**：`ArrayList` 1.5 倍扩容 vs `CopyOnWriteArrayList`
-- [ ] **Java 并发基石**：`AQS` 同步队列与 `ReentrantLock` / `ThreadPoolExecutor` 状态机
+### 阶段 01：集合框架与哈希底层
+- [x] `HashMap` 底层结构、扰动函数与 2 倍扩容机制（P0）
+- [x] 为什么 `HashMap` 容量一定是 2 的幂？（P0）
+- [x] `==`、`equals` 与 `hashCode` 契约及失踪事故（P0）
+- [x] `ConcurrentHashMap` 并发机制与禁止 `null`（P0）
+- [x] `LinkedHashMap` 与 `O(1)` 手写 LRU 缓存（P1）
+- [ ] `TreeMap` 红黑树自平衡（左旋 / 右旋 / 变色）（P2）
+
+### 阶段 02：并发编程与线程池
+- [x] `ThreadPoolExecutor` 调度顺序、拒绝策略与 `ctl` 状态机（P0）
+- [x] `AQS` 与 `ReentrantLock` 公平/非公平插队与可重入（P0）
+- [ ] `synchronized` 锁升级全过程（Mark Word 演变）（P0）
+- [ ] `volatile` 可见性、有序性与非原子性 JMM 演示（P1）
+- [ ] `ThreadLocal` 弱引用 Key 内存泄漏机制（P1）
+
+### 阶段 03 & 04：JVM / 存储索引（后续批次）
+- [ ] 类加载双亲委派模型及打破场景（P1）
+- [ ] JVM 分代与 G1 / ZGC 三色标记算法（P1）
+- [ ] MySQL InnoDB 为什么选 B+ 树？（P0）
+- [ ] Redis 跳表与渐进式 rehash（P1）
 
 ---
 

@@ -1,4 +1,10 @@
-export type TopicId = 'hashmap' | 'concurrent' | 'linked';
+export type TopicId =
+  | 'roadmap'
+  | 'hashmap'
+  | 'concurrent'
+  | 'linked'
+  | 'threadpool'
+  | 'aqs';
 
 interface NavLinkItem {
   href: string;
@@ -6,6 +12,9 @@ interface NavLinkItem {
 }
 
 const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
+  roadmap: [
+    { href: '#roadmap', label: '面试地图' },
+  ],
   hashmap: [
     { href: '#structure', label: '底层结构' },
     { href: '#perturbation', label: '扰动函数' },
@@ -21,6 +30,13 @@ const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
   linked: [
     { href: '#lhm-structure', label: '双重结构' },
     { href: '#lhm-compare', label: '选型对比' },
+  ],
+  threadpool: [
+    { href: '#tp-flow', label: '调度流水线' },
+    { href: '#tp-states', label: 'ctl 状态机' },
+  ],
+  aqs: [
+    { href: '#aqs-queue', label: 'CLH 同步队列' },
   ],
 };
 
