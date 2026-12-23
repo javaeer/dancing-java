@@ -1,6 +1,13 @@
 export type TopicId =
   | 'roadmap'
   | 'jd'
+  | 'seckill'
+  | 'multiregion'
+  | 'resilience'
+  | 'es'
+  | 'distlock'
+  | 'mysqlengine'
+  | 'sharding'
   | 'mvcc'
   | 'rediscache'
   | 'spring'
@@ -39,6 +46,29 @@ const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
     { href: '#jd-gap', label: '缺口矩阵' },
     { href: '#jd-benchmarks', label: '调研基准' },
     { href: '#jd-companies', label: '大厂画像' },
+  ],
+  seckill: [
+    { href: '#seckill-funnel', label: '百万 QPS 漏斗' },
+  ],
+  multiregion: [
+    { href: '#ha-multi-region', label: '单元化切流' },
+  ],
+  resilience: [
+    { href: '#ha-bulkhead', label: '舱壁与 BBR' },
+  ],
+  es: [
+    { href: '#es-inverted', label: '倒排索引' },
+    { href: '#es-nrt', label: '准实时 NRT' },
+  ],
+  distlock: [
+    { href: '#dist-lock', label: 'Redisson 与 ZK/Etcd' },
+  ],
+  mysqlengine: [
+    { href: '#mysql-2pc', label: 'Redo/Binlog 2PC' },
+    { href: '#mysql-bufferpool', label: 'Buffer Pool LRU' },
+  ],
+  sharding: [
+    { href: '#sharding-gene', label: '基因法与迁移' },
   ],
   mvcc: [
     { href: '#mvcc-readview', label: 'ReadView 版本链' },

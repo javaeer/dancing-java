@@ -34,6 +34,13 @@ import { MicroserviceGovLab } from './components/MicroserviceGovLab';
 import { K8sGracefulLab } from './components/K8sGracefulLab';
 import { NettyVirtualThreadLab } from './components/NettyVirtualThreadLab';
 import { SpringAiRagLab } from './components/SpringAiRagLab';
+import { EsInternalsLab } from './components/EsInternalsLab';
+import { DistributedLockLab } from './components/DistributedLockLab';
+import { MysqlEngineLab } from './components/MysqlEngineLab';
+import { ShardingLab } from './components/ShardingLab';
+import { SeckillArchLab } from './components/SeckillArchLab';
+import { MultiRegionArchLab } from './components/MultiRegionArchLab';
+import { ResilienceLab } from './components/ResilienceLab';
 import {
   buildPutTrace,
   cloneMapState,
@@ -45,126 +52,203 @@ import {
   type PutStep,
 } from './lib/hashmapSim';
 
-const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
+type DomainId = 'overview' | 'core' | 'middleware' | 'distributed' | 'ha' | 'cloud';
+
+const DOMAINS: Array<{ id: DomainId; label: string }> = [
+  { id: 'overview', label: '路线图 & JD' },
+  { id: 'core', label: 'Java 内功' },
+  { id: 'middleware', label: '中间件内核' },
+  { id: 'distributed', label: '分布式与治理' },
+  { id: 'ha', label: '高并发与高可用' },
+  { id: 'cloud', label: '云原生 & AI' },
+];
+
+const TOPICS: Array<{ id: TopicId; domain: DomainId; label: string; subtitle: string }> = [
   {
     id: 'roadmap',
+    domain: 'overview',
     label: '面试路线图',
-    subtitle: 'v1 经典闭环 · v2 真实 JD 缺口攻坚路线',
+    subtitle: 'v1 经典闭环 · v2 真实 JD 缺口 · v3 专家内核',
   },
   {
     id: 'jd',
+    domain: 'overview',
     label: 'JD 缺口审计',
     subtitle: '真实招聘趋势 · 全球调研基准 · 大厂画像对照',
   },
   {
-    id: 'mvcc',
-    label: 'MySQL MVCC & 锁',
-    subtitle: 'ReadView 版本链 · 间隙锁/临键锁防幻读',
-  },
-  {
-    id: 'rediscache',
-    label: 'Redis 缓存与一致性',
-    subtitle: '穿透/击穿/雪崩 · Cache Aside 双写竞态',
-  },
-  {
-    id: 'spring',
-    label: 'Spring IoC & Boot 3',
-    subtitle: '三级缓存解循环依赖 · 自动装配条件过滤',
-  },
-  {
-    id: 'mq',
-    label: 'Kafka / RocketMQ',
-    subtitle: '防丢/幂等/顺序/积压 · sendfile 零拷贝',
-  },
-  {
-    id: 'disttx',
-    label: '分布式事务',
-    subtitle: 'Seata AT · TCC · RocketMQ 半消息回查',
-  },
-  {
-    id: 'gov',
-    label: 'Nacos & Sentinel',
-    subtitle: 'CP/AP 长轮询 · LeapArray 滑动窗口限流',
-  },
-  {
-    id: 'k8s',
-    label: 'K8s 探针 & 优雅停机',
-    subtitle: 'preStop 摘流 · 防发布期 502 · 探针分工',
-  },
-  {
-    id: 'netty',
-    label: 'Netty & 虚拟线程',
-    subtitle: 'Reactor 粘包拆包 · JDK 21 Loom M:N',
-  },
-  {
-    id: 'ai',
-    label: 'Spring AI & RAG',
-    subtitle: 'Chunking · 余弦召回 · Rerank · 引用约束',
-  },
-  {
     id: 'hashmap',
+    domain: 'core',
     label: 'HashMap',
     subtitle: '结构 · 扰动 · 扩容 · 2 的幂 · 判等契约',
   },
   {
     id: 'concurrent',
+    domain: 'core',
     label: 'ConcurrentHashMap',
     subtitle: '并发事故 · CAS + sync · 协同扩容',
   },
   {
     id: 'linked',
+    domain: 'core',
     label: 'LinkedHashMap & LRU',
     subtitle: '双层链表 · 访问顺序 · 缓存淘汰',
   },
   {
+    id: 'treemap',
+    domain: 'core',
+    label: 'TreeMap 红黑树',
+    subtitle: '变色 · 左旋 · 右旋 · 5 条不变量',
+  },
+  {
     id: 'threadpool',
+    domain: 'core',
     label: 'ThreadPoolExecutor',
     subtitle: '调度顺序 · 拒绝策略 · 32 位 ctl 状态机',
   },
   {
     id: 'aqs',
+    domain: 'core',
     label: 'AQS & ReentrantLock',
     subtitle: 'CLH 同步队列 · 公平插队 · 可重入',
   },
   {
     id: 'sync',
+    domain: 'core',
     label: 'synchronized 锁升级',
     subtitle: '64 位 Mark Word · 偏向/轻量/重量级锁',
   },
   {
     id: 'volatile',
+    domain: 'core',
     label: 'volatile & JMM',
     subtitle: '可见性 · 非原子性 · DCL 指令重排',
   },
   {
     id: 'threadlocal',
+    domain: 'core',
     label: 'ThreadLocal',
     subtitle: '弱引用 Key · 内存泄漏 · remove 范式',
   },
   {
-    id: 'mysql',
-    label: 'MySQL B+ 树',
-    subtitle: '磁盘页 I/O · 叶子链表 · 聚簇回表',
-  },
-  {
-    id: 'redis',
-    label: 'Redis 跳表 & Rehash',
-    subtitle: 'ZSet 多层跳表 · ht[0]/ht[1] 渐进迁移',
+    id: 'classloader',
+    domain: 'core',
+    label: '双亲委派模型',
+    subtitle: '防篡改 · JDBC TCCL · Tomcat 隔离',
   },
   {
     id: 'jvm',
+    domain: 'core',
     label: 'JVM 三色标记',
     subtitle: '漏标两条件 · G1 SATB · ZGC 读屏障',
   },
   {
-    id: 'treemap',
-    label: 'TreeMap 红黑树',
-    subtitle: '变色 · 左旋 · 右旋 · 5 条不变量',
+    id: 'mysql',
+    domain: 'middleware',
+    label: 'MySQL B+ 树',
+    subtitle: '磁盘页 I/O · 叶子链表 · 聚簇回表',
   },
   {
-    id: 'classloader',
-    label: '双亲委派模型',
-    subtitle: '防篡改 · JDBC TCCL · Tomcat 隔离',
+    id: 'mvcc',
+    domain: 'middleware',
+    label: 'MySQL MVCC & 锁',
+    subtitle: 'ReadView 版本链 · 间隙锁/临键锁防幻读',
+  },
+  {
+    id: 'mysqlengine',
+    domain: 'middleware',
+    label: 'MySQL 2PC & 缓冲池',
+    subtitle: 'Redo/Binlog 两阶段提交 · Buffer Pool 冷热 LRU',
+  },
+  {
+    id: 'sharding',
+    domain: 'middleware',
+    label: 'ShardingSphere 分片',
+    subtitle: '基因法路由 · Snowflake 时钟回拨 · 平滑迁移',
+  },
+  {
+    id: 'redis',
+    domain: 'middleware',
+    label: 'Redis 跳表 & Rehash',
+    subtitle: 'ZSet 多层跳表 · ht[0]/ht[1] 渐进迁移',
+  },
+  {
+    id: 'rediscache',
+    domain: 'middleware',
+    label: 'Redis 缓存与一致性',
+    subtitle: '穿透/击穿/雪崩 · Cache Aside 双写竞态',
+  },
+  {
+    id: 'es',
+    domain: 'middleware',
+    label: 'Elasticsearch 内核',
+    subtitle: '倒排索引 · NRT Refresh/Flush · 深分页',
+  },
+  {
+    id: 'mq',
+    domain: 'middleware',
+    label: 'Kafka / RocketMQ',
+    subtitle: '防丢/幂等/顺序/积压 · sendfile 零拷贝',
+  },
+  {
+    id: 'spring',
+    domain: 'distributed',
+    label: 'Spring IoC & Boot 3',
+    subtitle: '三级缓存解循环依赖 · 自动装配条件过滤',
+  },
+  {
+    id: 'gov',
+    domain: 'distributed',
+    label: 'Nacos & Sentinel',
+    subtitle: 'CP/AP 长轮询 · LeapArray 滑动窗口限流',
+  },
+  {
+    id: 'distlock',
+    domain: 'distributed',
+    label: 'Redisson & ZK/Etcd',
+    subtitle: '看门狗续期 · Redlock · AP vs CP 分布式锁',
+  },
+  {
+    id: 'disttx',
+    domain: 'distributed',
+    label: '分布式事务',
+    subtitle: 'Seata AT · TCC · RocketMQ 半消息回查',
+  },
+  {
+    id: 'seckill',
+    domain: 'ha',
+    label: '百万秒杀全链路',
+    subtitle: '6 层流量漏斗裁剪 · 分段库存打散行锁',
+  },
+  {
+    id: 'multiregion',
+    domain: 'ha',
+    label: '异地多活单元化',
+    subtitle: 'Cell 闭环路由 · 机房光纤中断秒级切流',
+  },
+  {
+    id: 'resilience',
+    domain: 'ha',
+    label: '舱壁与 BBR 保护',
+    subtitle: '防级联雪崩 · 动态自适应过载准入',
+  },
+  {
+    id: 'k8s',
+    domain: 'cloud',
+    label: 'K8s 探针 & 优雅停机',
+    subtitle: 'preStop 摘流 · 防发布期 502 · 探针分工',
+  },
+  {
+    id: 'netty',
+    domain: 'cloud',
+    label: 'Netty & 虚拟线程',
+    subtitle: 'Reactor 粘包拆包 · JDK 21 Loom M:N',
+  },
+  {
+    id: 'ai',
+    domain: 'cloud',
+    label: 'Spring AI & RAG',
+    subtitle: 'Chunking · 余弦召回 · Rerank · 引用约束',
   },
 ];
 
@@ -390,6 +474,27 @@ export default function App() {
     } else if (activeTopic === 'ai') {
       const el = document.getElementById('spring-ai-rag');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'es') {
+      const el = document.getElementById('es-inverted');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'distlock') {
+      const el = document.getElementById('dist-lock');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'mysqlengine') {
+      const el = document.getElementById('mysql-2pc');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'sharding') {
+      const el = document.getElementById('sharding-gene');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'seckill') {
+      const el = document.getElementById('seckill-funnel');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'multiregion') {
+      const el = document.getElementById('ha-multi-region');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'resilience') {
+      const el = document.getElementById('ha-bulkhead');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (activeTopic === 'hashmap') {
       const el = document.getElementById('structure');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -433,42 +538,75 @@ export default function App() {
     }
   };
 
+  const activeDomain: DomainId =
+    TOPICS.find((t) => t.id === activeTopic)?.domain ?? 'core';
+  const domainTopics = TOPICS.filter((t) => t.domain === activeDomain);
+
   return (
     <div id="top" className="min-h-screen bg-[#F7F8FA] text-[#0F172A]">
       <Header activeTopic={activeTopic} onStartDemo={handleStartHeaderDemo} />
 
-      {/* Clean Topic Switcher Strip inside workspace (keeps top header strictly 3-zone) */}
+      {/* 2-Tier Domain-Grouped Switcher (scales cleanly to 30+ expert modules) */}
       <div className="bg-white border-b border-[#E2E6EC]">
-        <div className="max-w-[1320px] mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-          <div
-            role="tablist"
-            aria-label="Java Map 专题切换"
-            className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-md overflow-x-auto subtle-scroll"
-          >
-            {TOPICS.map((topic) => (
+        <div className="max-w-[1320px] mx-auto px-6">
+          {/* Tier 1: Domain Groups */}
+          <div className="py-2.5 flex flex-wrap items-center justify-between gap-4 border-b border-[#F1F5F9]">
+            <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="能力域切换">
+              {DOMAINS.map((dom) => {
+                const count = TOPICS.filter((t) => t.domain === dom.id).length;
+                const isActive = activeDomain === dom.id;
+                return (
+                  <button
+                    key={dom.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      const first = TOPICS.find((t) => t.domain === dom.id);
+                      if (first) handleSwitchTopic(first.id);
+                    }}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#0F172A] text-white'
+                        : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
+                    }`}
+                  >
+                    {dom.label}
+                    <span className={`ml-1.5 font-mono text-[11px] ${isActive ? 'text-[#94A3B8]' : 'text-[#94A3B8]'}`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:flex items-center gap-2 text-xs text-[#64748B]">
+              <span>当前专题</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#334155]">
+                {TOPICS.find((t) => t.id === activeTopic)?.subtitle}
+              </span>
+            </div>
+          </div>
+
+          {/* Tier 2: Sub-modules inside active domain */}
+          <div className="py-2.5 flex items-center gap-1 overflow-x-auto subtle-scroll" role="tablist" aria-label="当前域专题切换">
+            {domainTopics.map((topic) => (
               <button
                 key={topic.id}
                 role="tab"
                 type="button"
                 aria-selected={activeTopic === topic.id}
                 onClick={() => handleSwitchTopic(topic.id)}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded cursor-pointer whitespace-nowrap transition-all ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer whitespace-nowrap transition-all ${
                   activeTopic === topic.id
-                    ? 'bg-white text-[#1D4ED8] shadow-xs'
-                    : 'text-[#475569] hover:text-[#0F172A]'
+                    ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                    : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC]'
                 }`}
               >
                 {topic.label}
               </button>
             ))}
-          </div>
-
-          <div className="hidden sm:flex items-center gap-2 text-xs text-[#64748B]">
-            <span>当前专题</span>
-            <span aria-hidden="true">·</span>
-            <span className="text-[#334155]">
-              {TOPICS.find((t) => t.id === activeTopic)?.subtitle}
-            </span>
           </div>
         </div>
       </div>
@@ -531,6 +669,20 @@ export default function App() {
         {activeTopic === 'netty' && <NettyVirtualThreadLab />}
 
         {activeTopic === 'ai' && <SpringAiRagLab />}
+
+        {activeTopic === 'es' && <EsInternalsLab />}
+
+        {activeTopic === 'distlock' && <DistributedLockLab />}
+
+        {activeTopic === 'mysqlengine' && <MysqlEngineLab />}
+
+        {activeTopic === 'sharding' && <ShardingLab />}
+
+        {activeTopic === 'seckill' && <SeckillArchLab />}
+
+        {activeTopic === 'multiregion' && <MultiRegionArchLab />}
+
+        {activeTopic === 'resilience' && <ResilienceLab />}
 
         {activeTopic === 'concurrent' && <ConcurrentHashMapLab />}
 

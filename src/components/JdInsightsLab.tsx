@@ -135,14 +135,14 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
     tier: '核心必考',
     jdRange: '超高频（国内抽样 90%+）',
     jdScore: 94,
-    v1Modules: 2,
-    v1Score: 80,
-    status: 'partial',
-    missingPoints: '已上线 B+ 树索引与 MVCC ReadView / 间隙锁防幻读；可继续补充 EXPLAIN 慢 SQL 与分库分表',
-    v2LabIdea: '后续按需补充 ShardingSphere 与慢 SQL 案例',
+    v1Modules: 3,
+    v1Score: 95,
+    status: 'covered',
+    missingPoints: '已上线 B+ 树、MVCC/间隙锁、Redo/Binlog 两阶段提交与 Buffer Pool 冷热 LRU',
+    v2LabIdea: '数据库内核全链路已闭环',
     roles: ['all', 'mid', 'senior'],
-    targetTopic: 'mvcc',
-    targetAnchor: 'mvcc-readview',
+    targetTopic: 'mysqlengine',
+    targetAnchor: 'mysql-2pc',
   },
   {
     id: 'redis-arch',
@@ -150,14 +150,14 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
     tier: '核心必考',
     jdRange: '极高频（国内抽样 85%+）',
     jdScore: 90,
-    v1Modules: 2,
-    v1Score: 82,
-    status: 'partial',
-    missingPoints: '已上线跳表/rehash、三大灾难治理与 Cache Aside 双写竞态；仍缺 Redisson 看门狗与大 Key 治理',
-    v2LabIdea: '后续可补充 Redisson 分布式锁续期与热 Key',
+    v1Modules: 3,
+    v1Score: 95,
+    status: 'covered',
+    missingPoints: '已上线跳表/rehash、三大灾难治理、双写一致性与 Redisson 看门狗/Redlock 对比',
+    v2LabIdea: '核心架构与分布式锁已闭环',
     roles: ['all', 'mid', 'senior', 'ai'],
-    targetTopic: 'rediscache',
-    targetAnchor: 'redis-cache',
+    targetTopic: 'distlock',
+    targetAnchor: 'dist-lock',
   },
   {
     id: 'mq',
@@ -270,12 +270,14 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
     tier: '架构与差异化',
     jdRange: '中频（搜索/日志/订单检索场景）',
     jdScore: 50,
-    v1Modules: 0,
-    v1Score: 0,
-    status: 'gap',
-    missingPoints: '倒排索引与 FST、Segment Refresh/Flush 准实时机制、分片路由与深分页优化',
-    v2LabIdea: '分词 → 倒排表构建 → Refresh 准实时可见性动画',
+    v1Modules: 1,
+    v1Score: 85,
+    status: 'covered',
+    missingPoints: '已上线 FST 倒排表、Refresh/Translog/Flush 准实时机制与 search_after 深分页对比',
+    v2LabIdea: '核心内核已闭环',
     roles: ['all', 'mid', 'senior'],
+    targetTopic: 'es',
+    targetAnchor: 'es-inverted',
   },
   {
     id: 'ai-eng',
@@ -344,7 +346,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
   const filteredGaps = JD_DOMAIN_GAPS.filter((item) => item.roles.includes(roleFilter));
   const company = COMPANY_PROFILES.find((c) => c.id === selectedCompany) ?? COMPANY_PROFILES[0];
 
-  const totalV1Modules = 22; // 13 v1 + 9 v2 (all 3 waves complete)
+  const totalV1Modules = 26; // 13 v1 + 9 v2 + 4 v3 wave 1
   const v1CollectionConcurrencyModules = 9; // 4 collections + 5 JUC
   const v1CollectionConcurrencyShare = Math.round((v1CollectionConcurrencyModules / totalV1Modules) * 100);
   const gapCount = JD_DOMAIN_GAPS.filter((d) => d.status === 'gap').length;
@@ -361,9 +363,9 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           用真实招聘需求审计我们的「经典面试地图」
         </h1>
         <p className="mt-3 text-[15px] leading-[1.7] text-[#475569] max-w-[70ch]">
-          Dancing Java 初期把约 69%（9 / 13）的专题集中在「集合 + JUC 并发」；在完成 v2 全部三波扩建后，该占比已健康回落至{' '}
+          Dancing Java 初期把约 69%（9 / 13）的专题集中在「集合 + JUC 并发」；随着 v2 与 v3 第一波中间件内核全部上线，该占比已健康回落至{' '}
           <strong className="text-[#0F172A]">{v1CollectionConcurrencyShare}%</strong>（{v1CollectionConcurrencyModules} / {totalV1Modules}），
-          仅剩可选项 <strong className="text-[#475569]">Elasticsearch 倒排索引与检索调优</strong> 作为未来扩展备选。
+          核心 JD 能力域已实现 <strong className="text-[#0F766E]">0 空白全覆盖</strong>。
         </p>
       </section>
 
@@ -391,14 +393,14 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#0F766E]">
             {v1CollectionConcurrencyModules} / {totalV1Modules} ({v1CollectionConcurrencyShare}%)
           </div>
-          <div className="mt-1 text-[11px] text-[#64748B]">已从初期 69% 收敛至健康分布</div>
+          <div className="mt-1 text-[11px] text-[#64748B]">已从初期 69% 收敛至专家均衡结构</div>
         </div>
         <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
           <div className="text-xs text-[#64748B]">剩余空白域</div>
           <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#0F766E]">
             {gapCount} 大域
           </div>
-          <div className="mt-1 text-[11px] text-[#64748B]">仅剩 Elasticsearch（可选）</div>
+          <div className="mt-1 text-[11px] text-[#64748B]">JD 核心域已实现零空白覆盖</div>
         </div>
         <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
           <div className="text-xs text-[#64748B]">仅覆盖局部的域</div>
