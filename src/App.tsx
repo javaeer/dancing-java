@@ -9,6 +9,7 @@ import { HashMapStage } from './components/HashMapStage';
 import { PerturbationLab } from './components/PerturbationLab';
 import { ResizeAnimator } from './components/ResizeAnimator';
 import { PowerOfTwoProof } from './components/PowerOfTwoProof';
+import { EqualityContractLab } from './components/EqualityContractLab';
 import { SourceReference } from './components/SourceReference';
 import {
   buildPutTrace,
@@ -229,6 +230,8 @@ export default function App() {
 
         <PowerOfTwoProof />
 
+        <EqualityContractLab />
+
         <SourceReference />
       </main>
 
@@ -247,6 +250,9 @@ export default function App() {
             </a>
             <a href="#power-of-two" className="hover:text-[#0F172A] transition-colors">
               幂次论证
+            </a>
+            <a href="#equality" className="hover:text-[#0F172A] transition-colors">
+              判等契约
             </a>
           </div>
         </div>

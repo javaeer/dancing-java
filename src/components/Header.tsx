@@ -41,6 +41,12 @@ export function Header({ onStartDemo }: HeaderProps) {
           >
             幂次论证
           </a>
+          <a
+            href="#equality"
+            className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+          >
+            判等契约
+          </a>
         </nav>
 
         <button

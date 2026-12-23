@@ -42,8 +42,13 @@
 3. **翻倍扩容仅差 1 个比特**：对齐比较 `oldMask = n - 1` 与 `newMask = 2n - 1`，说明无需重算 `hashCode()` 即可确定新桶下标的原理。
 4. **`tableSizeFor(cap)` 位涂抹取整**：输入任意正整数（`1` – `65536`），逐步展示 `n = cap - 1` 及 5 次右移按位或（`1, 2, 4, 8, 16`）后加 1 得到最小 2 的幂的全过程。
 
+### 05. `==`、`equals` 与 `hashCode` 契约
+- **实验 A · 内存视角对比**：交互式栈帧 → 堆对象 SVG 示意图，对比基本类型 `int`、`String` 常量池 vs `new String`、`Integer` 缓存池（`100` vs `200`）以及自定义对象 `User` 三种重写策略（未重写 / 仅重写 `equals` / 同时重写）。
+- **实验 B · HashMap 事故复现动画**：逐步演示 `map.put(u1, "VIP")` 后执行 `map.get(u2)` 在「仅重写 `equals`」下因哈希不同落入空桶 `[5]` 而错过 `[4]` 返回 `null`，并支持一键模拟 `put(u2)` 制造逻辑重复 Key（`size = 2`）。
+- **核心逻辑契约速查与模板**：4 行充分/必要条件推导表，附标准 `Objects.equals` + `Objects.hash` 正确实现模板与不可变字段提醒。
+
 ### 附录 · JDK 8 核心源码对照
-提供选项卡式源码速查，对照动画各阶段关键实现：`hash()`、`resize()`、`tableSizeFor()` 与 `putVal()`。
+提供选项卡式源码速查，对照动画各阶段关键实现：`hash()`、`resize()`、`tableSizeFor()`、`putVal()` 与 `getNode()` 判等短路链路。
 
 ---
 
@@ -93,6 +98,7 @@
         ├── PerturbationLab.tsx       # 第 02 章：32 位扰动函数矩阵实验
         ├── ResizeAnimator.tsx        # 第 03 章：2 倍扩容高低位拆分动画与 JDK 7/8 对比
         ├── PowerOfTwoProof.tsx       # 第 04 章：2 的幂次 4 项交互式数学验证
+        ├── EqualityContractLab.tsx   # 第 05 章：==、equals 与 hashCode 内存及 HashMap 事故动画
         └── SourceReference.tsx       # 附录：JDK 8 核心源码对照面板
 ```
 

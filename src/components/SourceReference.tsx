@@ -76,6 +76,29 @@ if (hiTail != null) { hiTail.next = null; newTab[j + oldCap] = hiHead; }`,
 if (++size > threshold)
     resize();`,
   },
+  {
+    id: 'getNode',
+    label: 'getNode() 判等链路',
+    signature: 'java.util.HashMap#getNode(int, Object)',
+    note: '依次执行：桶下标定位 → hash 相等短路 → == 地址快判 → equals 内容精判。任一前置失败直接跳过 equals。',
+    code: `if ((tab = table) != null && (n = tab.length) > 0 &&
+    (first = tab[(n - 1) & hash]) != null) {
+    // 1. 先检查 hash 是否相等；2. 再用 == 快速判定同一对象；3. 最后调用 equals()
+    if (first.hash == hash &&
+        ((k = first.key) == key || (key != null && key.equals(k))))
+        return first;
+    if ((e = first.next) != null) {
+        if (first instanceof TreeNode)
+            return ((TreeNode<K,V>)first).getTreeNode(hash, key);
+        do {
+            if (e.hash == hash &&
+                ((k = e.key) == key || (key != null && key.equals(k))))
+                return e;
+        } while ((e = e.next) != null);
+    }
+}
+return null;`,
+  },
 ];
 
 export function SourceReference() {
