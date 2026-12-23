@@ -1,0 +1,30 @@
+name: 专题 / 功能建议
+description: 建议新增交互专题、深化现有实验或改进阅读体验
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想要解决的问题或知识盲区
+      placeholder: 例如：缺少某项高频中间件原理 / 现有某专题深度不足
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的交互或内容方案
+      placeholder: 说明希望如何通过动画、滑块仿真或反例对比讲清楚
+    validations:
+      required: true
+  - type: dropdown
+    id: domain
+    attributes:
+      label: 建议归属能力域
+      options:
+        - Java 内功与网络
+        - 数据库与中间件
+        - Spring 与分布式
+        - 高并发与架构
+        - 云原生 & AI
+        - 站点体验 / 模拟自测

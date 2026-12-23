@@ -1,7 +1,29 @@
 {
-  "name": "react-example",
+  "name": "dancing-java",
   "private": true,
-  "version": "0.0.0",
+  "version": "5.0.0",
+  "description": "Dancing Java — 45 大交互式可视化专题，系统拆解 Java 后端核心原理、中间件、高并发架构与云原生/AI 工程。",
+  "license": "Apache-2.0",
+  "homepage": "https://javaeer.github.io/dancing-java/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/javaeer/dancing-java.git"
+  },
+  "bugs": {
+    "url": "https://github.com/javaeer/dancing-java/issues"
+  },
+  "keywords": [
+    "java",
+    "hashmap",
+    "concurrency",
+    "jvm",
+    "mysql",
+    "redis",
+    "spring",
+    "distributed-systems",
+    "kubernetes",
+    "visualization"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",

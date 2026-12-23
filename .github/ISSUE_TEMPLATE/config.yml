@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 贡献指南
+    url: https://github.com/javaeer/dancing-java/blob/main/CONTRIBUTING.md
+    about: 提交 PR 前请先阅读本地开发与校验说明
+  - name: 安全漏洞私密报告
+    url: https://github.com/javaeer/dancing-java/security/advisories/new
+    about: 请勿在公开 Issue 中直接贴出敏感信息或漏洞利用细节

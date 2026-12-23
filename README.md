@@ -1,6 +1,10 @@
 # Dancing Java · Java 后端核心原理、中间件与架构交互图解
 
-面向 **JDK 8 / JDK 17 / JDK 21–25** 现代 Java 后端生态的交互式动画与可视化学习平台，兼容**桌面端与移动端**。现已上线 **45 大交互专题 + 全站总览首页 + 路线图 + 诚实 JD 审计页 + 42 题模拟面试自测错题本**（合计 49 个页面）：
+[![CI](https://github.com/javaeer/dancing-java/actions/workflows/ci.yml/badge.svg)](https://github.com/javaeer/dancing-java/actions/workflows/ci.yml)
+[![Deploy GitHub Pages](https://github.com/javaeer/dancing-java/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/javaeer/dancing-java/actions/workflows/deploy-pages.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
+
+面向 **JDK 8 / JDK 17 / JDK 21–25** 现代 Java 后端生态的交互式动画与可视化学习平台，兼容**桌面端与移动端**。在线地址：[https://javaeer.github.io/dancing-java/](https://javaeer.github.io/dancing-java/)。现已上线 **45 大交互专题 + 全站总览首页 + 路线图 + 诚实 JD 审计页 + 42 题模拟面试自测错题本**（合计 49 个页面）：
 
 - **站点工程与体验升级（v5）**：
   - **路由级按需懒加载**（`React.lazy` + `Suspense`），显著降低首屏与移动端包体积；
@@ -80,6 +84,20 @@ npm run build    # 生产构建（自动按路由切分懒加载 Chunk）
 npm run preview  # 本地预览
 ```
 
+## CI 与 GitHub Pages 自动部署
+
+- **CI (`.github/workflows/ci.yml`)**：每次 `push` / `pull_request` 至 `main` 分支自动执行 `npm run lint`（TypeScript 类型检查）以及根路径与 GitHub Pages 子路径双构建校验。
+- **自动部署 (`.github/workflows/deploy-pages.yml`)**：推送到 `main` 分支后自动构建（按 `VITE_BASE_PATH` 自适应项目子路径或自定义域名）并部署至 GitHub Pages。
+- **首次启用步骤**：同步仓库到 GitHub 后，打开仓库 **Settings → Pages → Build and deployment → Source**，选择 **GitHub Actions**，之后推送 `main` 即会自动发布。
+
+## 开源规范与社区
+
+- [贡献指南（CONTRIBUTING.md）](./CONTRIBUTING.md)
+- [行为准则（CODE_OF_CONDUCT.md）](./CODE_OF_CONDUCT.md)
+- [安全政策（SECURITY.md）](./SECURITY.md)
+- [更新日志（CHANGELOG.md）](./CHANGELOG.md)
+- [许可证（LICENSE · Apache-2.0）](./LICENSE)
+
 ## 说明
 - 纯前端交互式教学可视化，无需后端服务或 API Key；学习进度、收藏与错题本存储在浏览器本地 `localStorage`。
-- Apache-2.0 License
+- Copyright 2026 Dancing Java Contributors · Licensed under the Apache License, Version 2.0.

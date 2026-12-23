@@ -1,0 +1,37 @@
+name: Bug 报告
+description: 报告动画异常、知识点错误、排版溢出或交互故障
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: topic
+    attributes:
+      label: 涉及专题与路由
+      placeholder: 例如：#raft/raft-sim 或 Raft 共识算法
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 清晰描述你遇到的问题及预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 ...
+        2. 点击 ...
+        3. 看到 ...
+  - type: dropdown
+    id: device
+    attributes:
+      label: 设备与环境
+      options:
+        - 桌面端 Chrome / Edge
+        - 桌面端 Safari / Firefox
+        - 移动端 iOS Safari
+        - 移动端 Android Chrome
+        - 其他
