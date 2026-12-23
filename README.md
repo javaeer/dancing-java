@@ -1,9 +1,10 @@
 # Dancing Java · Java 经典 + 真实 JD 面试原理图解
 
-基于 **JDK 8 / JDK 17 / JDK 21** 现代 Java 生态构建的交互式动画与可视化教学平台。**双轨学习路线图现已 100% 收官**：
+基于 **JDK 8 / JDK 17 / JDK 21** 现代 Java 生态构建的交互式动画与可视化教学平台。现已上线 **32 大交互专题 + 路线图 + JD 缺口审计页**，通过 **6 大能力域双层导航**（路线图 & JD / Java 内功 / 中间件内核 / 分布式与治理 / 高并发与高可用 / 云原生 & AI）系统化呈现：
 - **v1 经典基础版**：13 大交互模块 / 15 项高频内功题（集合哈希、并发编程、JVM 运行时、B+ 树与 Redis 内核）
 - **JD 缺口审计页**：结合 **Stack Overflow Developer Survey 2025**、**New Relic State of the Java Ecosystem 2024** 与国内大厂公开 JD 趋势做的缺口审计与大厂画像对照
 - **v2 真实 JD 缺口扩展版**：9 大工程与架构交互模块（MySQL MVCC/间隙锁、Redis 缓存灾难与双写一致性、Spring IoC 三级缓存与 Boot 3 自动装配、Kafka/RocketMQ 可靠性与零拷贝、Seata/TCC/事务消息、Nacos/Sentinel 治理、K8s 探针与优雅停机、Netty Reactor 与 Java 21 虚拟线程、Spring AI & RAG 检索增强流水线）
+- **v3 专家架构版**：10 大中间件内核、高并发高可用与可扩展/可观测专题（Elasticsearch 倒排与 NRT、Redisson/ZK/Etcd 分布式锁、MySQL 2PC 与缓冲池 LRU、ShardingSphere 基因法分片、百万秒杀全链路、异地多活单元化、舱壁与 BBR 自适应过载保护、SPI 扩展点与 Dubbo 一致性哈希、OpenTelemetry Trace 瀑布图排障、Little 法则容量评估计算器）
 
 > 仓库地址：[javaeer/dancing-java](https://github.com/javaeer/dancing-java)
 
@@ -140,6 +141,16 @@
         ├── K8sGracefulLab.tsx        # v2 专题二十：K8s 探针分工、滚动发布与优雅停机防 502
         ├── NettyVirtualThreadLab.tsx # v2 专题二十一：Netty Reactor 粘包拆包与 Java 21 虚拟线程
         ├── SpringAiRagLab.tsx        # v2 专题二十二：Spring AI / LangChain4j 与 RAG 全链路
+        ├── EsInternalsLab.tsx        # v3 专题二十三：Elasticsearch 倒排索引、NRT 与深分页
+        ├── DistributedLockLab.tsx    # v3 专题二十四：Redisson 看门狗/Redlock 与 ZK/Etcd 锁对比
+        ├── MysqlEngineLab.tsx        # v3 专题二十五：MySQL Redo/Binlog 两阶段提交与 Buffer Pool LRU
+        ├── ShardingLab.tsx           # v3 专题二十六：ShardingSphere 基因法路由、雪花时钟回拨与迁移
+        ├── SeckillArchLab.tsx        # v3 专题二十七：百万 QPS 秒杀 6 层漏斗与分段库存
+        ├── MultiRegionArchLab.tsx    # v3 专题二十八：异地多活单元化 Cell 路由与秒级切流
+        ├── ResilienceLab.tsx         # v3 专题二十九：舱壁隔离与 BBR 自适应过载保护
+        ├── ExtensibilityLab.tsx      # v3 专题三十：SPI 扩展点、订单状态机与 Dubbo 一致性哈希
+        ├── ObservabilityLab.tsx      # v3 专题三十一：OpenTelemetry Trace 瀑布图排障（慢 SQL/Full GC/锁）
+        ├── CapacityPlannerLab.tsx    # v3 专题三十二：Little 法则容量评估计算器
         └── InterviewRoadmap.tsx      # 双轨面试路线图：v1 经典 + v2 JD 缺口一键跳转
 ```
 
@@ -178,6 +189,18 @@
 - [x] Kubernetes 探针分工、滚动发布与优雅停机防 502（P1）
 - [x] Netty Reactor 粘包拆包与 Java 21 虚拟线程 Loom（P2）
 - [x] Java AI 工程化：Spring AI / LangChain4j 与 RAG 全链路（P2）
+
+### 阶段 09 – 11：v3 专家架构路线（中间件内核 / 高并发高可用 / 可扩展可观测 · 10 / 10 已上线）
+- [x] Elasticsearch 倒排索引、NRT Refresh/Flush 与 `search_after` 深分页
+- [x] Redisson 看门狗续期、Redlock 与 ZooKeeper / Etcd 分布式锁对比
+- [x] MySQL Redo/Binlog 两阶段提交（2PC）与 Buffer Pool 冷热 LRU
+- [x] ShardingSphere 基因法分片、Snowflake 时钟回拨与平滑迁移
+- [x] 百万 QPS 秒杀 6 层流量漏斗与分段库存打散行锁
+- [x] 异地多活单元化（Cell）路由与机房光纤中断秒级切流
+- [x] 舱壁隔离与 BBR 自适应过载保护防级联雪崩
+- [x] 可扩展架构：SPI 扩展点、订单状态机与 Dubbo 一致性哈希虚拟节点
+- [x] 可观测性排障：OpenTelemetry `traceId` 瀑布图定位慢 SQL / Full GC STW / 锁竞争
+- [x] 容量评估计算器：基于 Little 法则（`L = λ × W`）估算 Pod / 线程 / 分库分表 / Kafka 分区
 
 ---
 

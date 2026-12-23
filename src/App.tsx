@@ -41,6 +41,9 @@ import { ShardingLab } from './components/ShardingLab';
 import { SeckillArchLab } from './components/SeckillArchLab';
 import { MultiRegionArchLab } from './components/MultiRegionArchLab';
 import { ResilienceLab } from './components/ResilienceLab';
+import { ExtensibilityLab } from './components/ExtensibilityLab';
+import { ObservabilityLab } from './components/ObservabilityLab';
+import { CapacityPlannerLab } from './components/CapacityPlannerLab';
 import {
   buildPutTrace,
   cloneMapState,
@@ -215,6 +218,12 @@ const TOPICS: Array<{ id: TopicId; domain: DomainId; label: string; subtitle: st
     subtitle: 'Seata AT · TCC · RocketMQ 半消息回查',
   },
   {
+    id: 'ext',
+    domain: 'distributed',
+    label: '可扩展架构 & Dubbo',
+    subtitle: 'SPI 扩展点 · 状态机 · 一致性哈希虚拟节点',
+  },
+  {
     id: 'seckill',
     domain: 'ha',
     label: '百万秒杀全链路',
@@ -231,6 +240,18 @@ const TOPICS: Array<{ id: TopicId; domain: DomainId; label: string; subtitle: st
     domain: 'ha',
     label: '舱壁与 BBR 保护',
     subtitle: '防级联雪崩 · 动态自适应过载准入',
+  },
+  {
+    id: 'obs',
+    domain: 'ha',
+    label: '可观测性排障',
+    subtitle: 'OpenTelemetry 瀑布图 · 慢 SQL / Full GC / 锁竞争',
+  },
+  {
+    id: 'capacity',
+    domain: 'ha',
+    label: '容量评估计算器',
+    subtitle: 'Little 法则 · Pod / 线程 / 分库分表 / Kafka 分区',
   },
   {
     id: 'k8s',
@@ -495,6 +516,15 @@ export default function App() {
     } else if (activeTopic === 'resilience') {
       const el = document.getElementById('ha-bulkhead');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'ext') {
+      const el = document.getElementById('ext-spi');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'obs') {
+      const el = document.getElementById('obs-trace');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'capacity') {
+      const el = document.getElementById('capacity-calc');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (activeTopic === 'hashmap') {
       const el = document.getElementById('structure');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -683,6 +713,12 @@ export default function App() {
         {activeTopic === 'multiregion' && <MultiRegionArchLab />}
 
         {activeTopic === 'resilience' && <ResilienceLab />}
+
+        {activeTopic === 'ext' && <ExtensibilityLab />}
+
+        {activeTopic === 'obs' && <ObservabilityLab />}
+
+        {activeTopic === 'capacity' && <CapacityPlannerLab />}
 
         {activeTopic === 'concurrent' && <ConcurrentHashMapLab />}
 

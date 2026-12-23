@@ -4,6 +4,9 @@ export type TopicId =
   | 'seckill'
   | 'multiregion'
   | 'resilience'
+  | 'obs'
+  | 'capacity'
+  | 'ext'
   | 'es'
   | 'distlock'
   | 'mysqlengine'
@@ -55,6 +58,15 @@ const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
   ],
   resilience: [
     { href: '#ha-bulkhead', label: '舱壁与 BBR' },
+  ],
+  obs: [
+    { href: '#obs-trace', label: 'Trace 排障瀑布图' },
+  ],
+  capacity: [
+    { href: '#capacity-calc', label: '容量评估计算器' },
+  ],
+  ext: [
+    { href: '#ext-spi', label: '扩展点与一致性哈希' },
   ],
   es: [
     { href: '#es-inverted', label: '倒排索引' },

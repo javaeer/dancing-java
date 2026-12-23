@@ -195,14 +195,14 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
     tier: '中高级分水岭',
     jdRange: '中高（全球 Docker 71.1% / K8s 28.5%）',
     jdScore: 68,
-    v1Modules: 1,
-    v1Score: 85,
+    v1Modules: 3,
+    v1Score: 95,
     status: 'covered',
-    missingPoints: '已上线 K8s Startup/Readiness/Liveness 探针分工与 preStop 优雅停机防 502 时序',
-    v2LabIdea: '核心考点已闭环，可按需补充 Prometheus + Grafana',
+    missingPoints: '已上线 K8s 探针分工、preStop 优雅停机防 502、OpenTelemetry 瀑布图与利特尔法则容量规划',
+    v2LabIdea: '云原生、可观测性与容量评估已闭环',
     roles: ['all', 'mid', 'senior', 'ai'],
-    targetTopic: 'k8s',
-    targetAnchor: 'k8s-graceful',
+    targetTopic: 'obs',
+    targetAnchor: 'obs-trace',
   },
   {
     id: 'collections',
@@ -240,14 +240,14 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
     tier: '核心必考',
     jdRange: '高频（偏向故障定位与调优）',
     jdScore: 74,
-    v1Modules: 2,
-    v1Score: 72,
-    status: 'partial',
-    missingPoints: 'v1 已覆盖双亲委派与三色标记；缺实战化的 CPU 100% / OOM Dump / Arthas 诊断路径',
-    v2LabIdea: '交互式线上故障排查沙盘（Arthas + GC 日志定位）',
+    v1Modules: 3,
+    v1Score: 88,
+    status: 'covered',
+    missingPoints: '已上线双亲委派、三色标记及 OpenTelemetry Trace 瀑布图（定位 Full GC STW 与锁竞争瓶颈）',
+    v2LabIdea: '原理与链路排障路径已闭环',
     roles: ['all', 'senior'],
-    targetTopic: 'jvm',
-    targetAnchor: 'gc-tricolor',
+    targetTopic: 'obs',
+    targetAnchor: 'obs-trace',
   },
   {
     id: 'netty-rpc',
@@ -255,14 +255,14 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
     tier: '架构与差异化',
     jdRange: '中高（大厂基础架构/中间件）',
     jdScore: 56,
-    v1Modules: 1,
-    v1Score: 80,
+    v1Modules: 2,
+    v1Score: 92,
     status: 'covered',
-    missingPoints: '已上线主从 Reactor、LengthField 粘包拆包与 Java 21 虚拟线程（Loom）对比；可补充 Dubbo 负载均衡',
-    v2LabIdea: '后续按需补充 Dubbo SPI 与一致性哈希',
+    missingPoints: '已上线主从 Reactor、粘包拆包、Java 21 虚拟线程（Loom）及 Dubbo SPI 扩展点与一致性哈希虚拟节点',
+    v2LabIdea: '网络与可扩展 RPC 架构已闭环',
     roles: ['all', 'senior'],
-    targetTopic: 'netty',
-    targetAnchor: 'netty-reactor',
+    targetTopic: 'ext',
+    targetAnchor: 'ext-spi',
   },
   {
     id: 'es',
@@ -346,7 +346,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
   const filteredGaps = JD_DOMAIN_GAPS.filter((item) => item.roles.includes(roleFilter));
   const company = COMPANY_PROFILES.find((c) => c.id === selectedCompany) ?? COMPANY_PROFILES[0];
 
-  const totalV1Modules = 26; // 13 v1 + 9 v2 + 4 v3 wave 1
+  const totalV1Modules = 32; // 13 v1 + 9 v2 + 10 v3 (Waves 1-3)
   const v1CollectionConcurrencyModules = 9; // 4 collections + 5 JUC
   const v1CollectionConcurrencyShare = Math.round((v1CollectionConcurrencyModules / totalV1Modules) * 100);
   const gapCount = JD_DOMAIN_GAPS.filter((d) => d.status === 'gap').length;
@@ -363,7 +363,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           用真实招聘需求审计我们的「经典面试地图」
         </h1>
         <p className="mt-3 text-[15px] leading-[1.7] text-[#475569] max-w-[70ch]">
-          Dancing Java 初期把约 69%（9 / 13）的专题集中在「集合 + JUC 并发」；随着 v2 与 v3 第一波中间件内核全部上线，该占比已健康回落至{' '}
+          Dancing Java 初期把约 69%（9 / 13）的专题集中在「集合 + JUC 并发」；随着 v2 与 v3 三波专家架构专题（中间件内核、高并发高可用、可扩展/可观测/容量规划）全部上线，该占比已健康回落至{' '}
           <strong className="text-[#0F172A]">{v1CollectionConcurrencyShare}%</strong>（{v1CollectionConcurrencyModules} / {totalV1Modules}），
           核心 JD 能力域已实现 <strong className="text-[#0F766E]">0 空白全覆盖</strong>。
         </p>
@@ -407,7 +407,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#1D4ED8]">
             {partialCount} 大域
           </div>
-          <div className="mt-1 text-[11px] text-[#64748B]">MySQL 缺 MVCC 锁 / Redis 缺缓存一致性 / JVM 缺排查</div>
+          <div className="mt-1 text-[11px] text-[#64748B]">全部 12 大核心域均已达到高覆盖度</div>
         </div>
         <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
           <div className="text-xs text-[#64748B]">版本代际迁移信号</div>
