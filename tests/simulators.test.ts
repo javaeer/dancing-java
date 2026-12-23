@@ -14,7 +14,7 @@ import {
   javaHashCode,
   perturbHash,
 } from '../src/lib/hashmapSim';
-import { STUDY_TOPICS, TOPICS } from '../src/data/topics';
+import { CORE_LAB_TOPICS, REFERENCE_TOPICS, STUDY_TOPICS, TOPICS } from '../src/data/topics';
 
 describe('Protobuf Varint & ZigZag encoders', () => {
   it('encodes 150 as [0x96, 0x01] matching Protobuf wire spec', () => {
@@ -86,12 +86,14 @@ describe('HashMap simulator core invariants', () => {
 });
 
 describe('Topics catalog integrity', () => {
-  it('contains unique topic IDs and all study modules are flagship depth', () => {
+  it('contains unique topic IDs and enforces honest 14 core-lab + 51 reference tiers', () => {
     const ids = TOPICS.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(STUDY_TOPICS.length).toBe(65);
-    const nonFlagship = STUDY_TOPICS.filter((t) => t.depth !== 'flagship');
-    expect(nonFlagship.map((t) => t.id)).toEqual([]);
+    expect(CORE_LAB_TOPICS.length).toBe(14);
+    expect(REFERENCE_TOPICS.length).toBe(51);
+    expect(CORE_LAB_TOPICS.every((t) => t.depth === 'flagship')).toBe(true);
+    expect(REFERENCE_TOPICS.every((t) => t.depth === 'standard')).toBe(true);
   });
 
   it('ensures every topic has at least one anchor and non-empty title/subtitle', () => {

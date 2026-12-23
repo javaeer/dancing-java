@@ -107,8 +107,27 @@ export interface TopicMeta {
   anchors: NavAnchor[];
 }
 
+export type ContentTier = 'core-lab' | 'reference' | 'meta';
+
+export const CORE_LAB_IDS: ReadonlySet<TopicId> = new Set<TopicId>([
+  'hashmap',
+  'concurrent',
+  'treemap',
+  'threadpool',
+  'jvm',
+  'mvcc',
+  'lsmtree',
+  'raft',
+  'sharding',
+  'protobuf',
+  'seckill',
+  'capacity',
+  'playbook',
+  'k8sspring',
+]);
+
 export const DOMAINS: Array<{ id: DomainId; label: string; shortLabel: string; desc: string }> = [
-  { id: 'overview', label: '总览 & 路线', shortLabel: '总览', desc: '全站地图、学习路径、真实 JD 缺口审计与模拟面试自测' },
+  { id: 'overview', label: '总览 & 路线', shortLabel: '总览', desc: '配置体检工作台、学习路径、JD 缺口审计与模拟面试自测' },
   { id: 'core', label: 'Java 内功与网络', shortLabel: '内功', desc: '集合框架、JUC 并发、JVM 底层与 TCP/HTTP/TLS 网络地基' },
   { id: 'middleware', label: '数据库与中间件', shortLabel: '中间件', desc: 'MySQL/PostgreSQL、分库分表、Redis、ES、MQ、对象存储与实时 OLAP' },
   { id: 'distributed', label: 'Spring 与分布式', shortLabel: '分布式', desc: 'Spring 内核、OAuth 2.1、API 网关、多租户隔离、治理、锁与事务' },
@@ -1166,13 +1185,29 @@ export const TOPICS: TopicMeta[] = [
 
 export const TOPIC_MAP: Record<TopicId, TopicMeta> = TOPICS.reduce(
   (acc, item) => {
-    acc[item.id] = item;
+    const normalizedDepth: DepthTier =
+      item.domain === 'overview'
+        ? item.id === 'quiz'
+          ? 'flagship'
+          : 'meta'
+        : CORE_LAB_IDS.has(item.id)
+          ? 'flagship'
+          : 'standard';
+    acc[item.id] = { ...item, depth: normalizedDepth };
     return acc;
   },
   {} as Record<TopicId, TopicMeta>
 );
 
-export const STUDY_TOPICS = TOPICS.filter((t) => t.domain !== 'overview');
+export const STUDY_TOPICS = TOPICS.filter((t) => t.domain !== 'overview').map((t) => TOPIC_MAP[t.id]);
+export const CORE_LAB_TOPICS = STUDY_TOPICS.filter((t) => CORE_LAB_IDS.has(t.id));
+export const REFERENCE_TOPICS = STUDY_TOPICS.filter((t) => !CORE_LAB_IDS.has(t.id));
+
+export function getContentTier(topicId: TopicId): ContentTier {
+  const meta = TOPIC_MAP[topicId];
+  if (!meta || meta.domain === 'overview') return 'meta';
+  return CORE_LAB_IDS.has(topicId) ? 'core-lab' : 'reference';
+}
 
 export function getPrevNextTopic(topicId: TopicId): {
   prev: TopicMeta | null;

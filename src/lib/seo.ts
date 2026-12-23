@@ -7,9 +7,9 @@ import { DOMAINS, TOPIC_MAP, type TopicId } from '../data/topics';
 
 export const SITE_NAME = 'Dancing Java';
 export const DEFAULT_SITE_URL = 'https://javaeer.github.io/dancing-java';
-export const HOME_TITLE = 'Dancing Java · Java 后端原理、中间件与架构交互图解';
+export const HOME_TITLE = 'Dancing Java · K8s/JVM/Spring 生产配置体检器与后端原理实验';
 export const HOME_DESCRIPTION =
-  '65 个交互式可视化专题与 50 题模拟自测，涵盖 Java 集合并发、Linux 堆外内存、TCP/TLS、MySQL/PG/LSM/Raft、Redis/ES/RabbitMQ/对象存储、Spring 安全、多租户与 API 网关、Docker/CI/CD/发布/Flyway/测试金字塔/双写对账、SLO、K8s×Spring Cloud 与 AI 网关评测。';
+  '纯前端本地运行的 K8s + JVM + Spring Boot 生产配置体检器（数据不出浏览器、14 条确定性规则、行级定位与补丁），配套 14 项核心交互原理实验与 51 篇工程速查附录。';
 
 export interface TopicSeoMeta {
   title: string;
