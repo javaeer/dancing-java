@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, RotateCcw, ShieldCheck } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 type ProbeFault = 'warmup' | 'db_down' | 'deadlock';
 
@@ -210,6 +211,51 @@ export function K8sGracefulLab() {
             </div>
             <p className="text-xs text-[#475569] leading-relaxed">{current.note}</p>
           </div>
+
+          {/* Parallel Race Timeline SVG */}
+          <div className="bg-white border border-[#E2E6EC] rounded-lg p-4 overflow-x-auto subtle-scroll">
+            <div className="text-xs font-bold text-[#0F172A] mb-2">时间轴并行竞态图（t = 0s 触发删除旧 Pod）</div>
+            <svg viewBox="0 0 760 130" className="w-full min-w-[580px] block" role="img" aria-label="kube-proxy 与 preStop 并行时间轴">
+              <line x1="150" y1="18" x2="730" y2="18" stroke="#CBD5E1" strokeWidth="1" />
+              {[0, 5, 10, 15, 20, 30].map((t, i) => {
+                const x = 150 + i * 116;
+                return (
+                  <g key={t}>
+                    <line x1={x} y1="18" x2={x} y2="112" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                    <text x={x} y="12" textAnchor="middle" fontSize="9.5" fontFamily="IBM Plex Mono, monospace" fill="#64748B">
+                      t={t}s
+                    </text>
+                  </g>
+                );
+              })}
+
+              <text x="12" y="50" fontSize="11" fontWeight="700" fill="#1D4ED8">kube-proxy 摘流</text>
+              <rect x="150" y="34" width="120" height="24" rx="4" fill="#DBEAFE" stroke="#1D4ED8" />
+              <text x="210" y="50" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="#1E3A8A">刷新 iptables (1~5s)</text>
+              <rect x="270" y="34" width="460" height="24" rx="4" fill="#F0FDFA" stroke="#5EEAD4" />
+              <text x="500" y="50" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="#0F766E">摘流完成：零新流量打向旧 Pod ✓</text>
+
+              <text x="12" y="92" fontSize="11" fontWeight="700" fill="#0F172A">旧 Java Pod</text>
+              {graceful ? (
+                <>
+                  <rect x="150" y="76" width="232" height="24" rx="4" fill="#FEF3C7" stroke="#D97706" />
+                  <text x="266" y="92" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#92400E">preStop: sleep 10s (继续接流)</text>
+                  <rect x="382" y="76" width="232" height="24" rx="4" fill="#DCFCE7" stroke="#0F766E" />
+                  <text x="498" y="92" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#166534">SIGTERM → 优雅排空在途请求</text>
+                  <rect x="614" y="76" width="116" height="24" rx="4" fill="#E2E8F0" stroke="#94A3B8" />
+                  <text x="672" y="92" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="#334155">Exit 0 安全退出</text>
+                </>
+              ) : (
+                <>
+                  <rect x="150" y="76" width="120" height="24" rx="4" fill="#FEE2E2" stroke="#B91C1C" />
+                  <text x="210" y="92" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#991B1B">立即关端口 → 502!</text>
+                  <text x="450" y="92" textAnchor="middle" fontSize="10" fontWeight="600" fill="#B91C1C">
+                    ← 竞态窗口（t=0~5s）仍有流量打到已关闭端口，直接报错
+                  </text>
+                </>
+              )}
+            </svg>
+          </div>
         </div>
       </section>
 
@@ -261,6 +307,22 @@ export function K8sGracefulLab() {
           </div>
         </div>
       </section>
+      <FollowUpPanel
+        items={[
+          {
+            q: 'terminationGracePeriodSeconds 默认 30s，如果 preStop sleep 10s，还剩多久给优雅停机？',
+            intent: '考察 K8s 退出预算计算',
+            answer:
+              '总时间预算只有 30s（包含 preStop 执行时间！），所以 preStop 消耗 10s 后只剩 20s 给 Spring 排空在途请求，否则会被 SIGKILL 强杀。生产上通常把 terminationGracePeriodSeconds 设为 preStop 秒数 + timeout-per-shutdown-phase + 5s 余量（如 45s）。',
+          },
+          {
+            q: 'Java 应用在 K8s 里如何避免「容器内存没超标却突然被 OOMKilled」？',
+            intent: '考察容器 cgroup 与 JVM 堆外内存',
+            answer:
+              '不要把 -Xmx 设为容器 limit 的 100%！除了 Heap，还有 Metaspace、DirectByteBuf 堆外内存、线程栈、CodeCache。通常建议用 -XX:MaxRAMPercentage=70.0~75.0 预留 25%~30% 给非堆与 OS 缓存。',
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   type DomainId,
   type TopicId,
 } from '../data/topics';
+import { PWAInstallButton } from './PWAControls';
 
 export type { TopicId } from '../data/topics';
 
@@ -114,6 +115,8 @@ export function Header({
             <span className="hidden xl:inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#64748B] mr-1">
               已学 <strong className="text-[#0F766E]">{doneCount}</strong>/{totalStudy}
             </span>
+
+            <PWAInstallButton />
 
             {activeMeta && activeMeta.domain !== 'overview' && (
               <button

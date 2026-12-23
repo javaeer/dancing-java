@@ -1,8 +1,8 @@
 {
   "name": "dancing-java",
   "private": true,
-  "version": "5.0.0",
-  "description": "Dancing Java — 45 大交互式可视化专题，系统拆解 Java 后端核心原理、中间件、高并发架构与云原生/AI 工程。",
+  "version": "8.0.0",
+  "description": "Dancing Java — 51 大旗舰交互式可视化专题，系统拆解 Java 后端核心原理、MySQL EXPLAIN/Online DDL、RPC/Protobuf、分布式 ID、事故排障与云原生/AI 网关评测。",
   "license": "Apache-2.0",
   "homepage": "https://javaeer.github.io/dancing-java/",
   "repository": {
@@ -30,7 +30,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -44,6 +45,7 @@
     "dotenv": "^17.2.3"
   },
   "devDependencies": {
+    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -52,6 +54,7 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }

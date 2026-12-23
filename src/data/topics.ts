@@ -26,41 +26,47 @@ export type TopicId =
   | 'tcp'
   | 'linuxoffheap'
   | 'javamodern'
-  // middleware (12)
+  // middleware (15)
   | 'mysql'
+  | 'sqlplan'
+  | 'zerodowntime'
   | 'mvcc'
   | 'mysqlengine'
   | 'postgres'
   | 'lsmtree'
   | 'raft'
   | 'sharding'
+  | 'distid'
   | 'redis'
   | 'rediscache'
   | 'es'
   | 'mq'
   | 'olap'
-  // distributed (8)
+  // distributed (9)
   | 'spring'
   | 'springpitfalls'
   | 'security'
   | 'gov'
+  | 'protobuf'
   | 'distlock'
   | 'disttx'
   | 'ext'
   | 'ddd'
-  // ha (6)
+  // ha (7)
   | 'seckill'
   | 'multiregion'
   | 'resilience'
   | 'sysdesign'
   | 'obs'
+  | 'playbook'
   | 'capacity'
-  // cloud (5)
+  // cloud (6)
   | 'k8s'
   | 'k8sadv'
   | 'netty'
   | 'ai'
-  | 'mcp';
+  | 'mcp'
+  | 'aigateway';
 
 export type DepthTier = 'flagship' | 'standard' | 'meta';
 
@@ -80,7 +86,7 @@ export interface TopicMeta {
   keywords: string[];
   depth: DepthTier;
   readMinutes: number;
-  version: 'v1' | 'v2' | 'v3' | 'v4' | 'v5';
+  version: 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'v7' | 'v8';
   tracks: CareerTrack[];
   anchors: NavAnchor[];
 }
@@ -101,11 +107,11 @@ export const TOPICS: TopicMeta[] = [
     domain: 'overview',
     label: '全站总览',
     shortLabel: '总览',
-    subtitle: '45 个交互专题 · 6 大能力域 · 按岗位阶段推荐路径',
-    keywords: ['首页', '地图', '总览', '导航', 'home'],
+    subtitle: '51 个旗舰交互专题 · 6 大能力域 · 支持离线 PWA 安装',
+    keywords: ['首页', '地图', '总览', '导航', 'home', 'pwa'],
     depth: 'meta',
     readMinutes: 3,
-    version: 'v5',
+    version: 'v8',
     tracks: ['mid', 'senior', 'architect', 'ai'],
     anchors: [
       { href: '#hub-hero', label: '全站概览' },
@@ -117,11 +123,11 @@ export const TOPICS: TopicMeta[] = [
     id: 'roadmap',
     domain: 'overview',
     label: '面试路线图',
-    subtitle: 'v1 经典 · v2 工程 · v3 专家 · v4 缺口 · v5 底层进阶',
+    subtitle: 'v1–v8 全代演进 · 51 大旗舰专题 + 事故排障剧本',
     keywords: ['路线图', '面试', '清单', 'roadmap'],
     depth: 'meta',
     readMinutes: 5,
-    version: 'v5',
+    version: 'v8',
     tracks: ['mid', 'senior', 'architect', 'ai'],
     anchors: [
       { href: '#roadmap', label: 'v1 经典路线' },
@@ -129,6 +135,8 @@ export const TOPICS: TopicMeta[] = [
       { href: '#roadmap-v3', label: 'v3 专家内核' },
       { href: '#roadmap-v4', label: 'v4 市场缺口' },
       { href: '#roadmap-v5', label: 'v5 底层与进阶' },
+      { href: '#roadmap-v7', label: 'v7 真实生产' },
+      { href: '#roadmap-v8', label: 'v8 综合实战' },
     ],
   },
   {
@@ -220,8 +228,8 @@ export const TOPICS: TopicMeta[] = [
     label: 'TreeMap 红黑树',
     subtitle: '变色 · 左旋 · 右旋 · 5 条不变量',
     keywords: ['treemap', '红黑树', '左旋', '右旋', '平衡'],
-    depth: 'standard',
-    readMinutes: 12,
+    depth: 'flagship',
+    readMinutes: 14,
     version: 'v1',
     tracks: ['mid'],
     anchors: [{ href: '#treemap-rbtree', label: '旋转与变色' }],
@@ -298,8 +306,8 @@ export const TOPICS: TopicMeta[] = [
     label: '双亲委派模型',
     subtitle: '防篡改 · JDBC TCCL · Tomcat 隔离',
     keywords: ['classloader', '双亲委派', 'tomcat', 'jdbc', '类加载'],
-    depth: 'standard',
-    readMinutes: 10,
+    depth: 'flagship',
+    readMinutes: 13,
     version: 'v1',
     tracks: ['mid', 'senior'],
     anchors: [{ href: '#jvm-classloader', label: '双亲委派' }],
@@ -307,11 +315,11 @@ export const TOPICS: TopicMeta[] = [
   {
     id: 'jvm',
     domain: 'core',
-    label: 'JVM 三色标记',
-    subtitle: '漏标两条件 · G1 SATB · ZGC 读屏障',
+    label: 'JVM 三色标记 & ZGC',
+    subtitle: '漏标两条件 · G1 SATB · 分代 ZGC 大堆停顿对比',
     keywords: ['jvm', 'gc', 'g1', 'zgc', '三色标记', 'satb', 'stw'],
-    depth: 'standard',
-    readMinutes: 14,
+    depth: 'flagship',
+    readMinutes: 16,
     version: 'v1',
     tracks: ['mid', 'senior', 'architect'],
     anchors: [{ href: '#gc-tricolor', label: '三色标记与漏标' }],
@@ -370,13 +378,43 @@ export const TOPICS: TopicMeta[] = [
     label: 'MySQL B+ 树',
     subtitle: '磁盘页 I/O · 叶子链表 · 聚簇回表',
     keywords: ['mysql', 'b+树', '索引', '回表', '聚簇索引'],
-    depth: 'standard',
-    readMinutes: 12,
+    depth: 'flagship',
+    readMinutes: 15,
     version: 'v1',
     tracks: ['mid', 'senior'],
     anchors: [
       { href: '#mysql-io', label: '磁盘 I/O 对比' },
       { href: '#mysql-bplus', label: '查询与回表' },
+    ],
+  },
+  {
+    id: 'sqlplan',
+    domain: 'middleware',
+    label: 'MySQL EXPLAIN 调优',
+    subtitle: '慢 SQL 重写 · 隐式转换 · 索引下推 ICP · 深分页',
+    keywords: ['explain', '慢sql', 'icp', 'filesort', '深分页', '隐式转换', '索引失效'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v7',
+    tracks: ['mid', 'senior', 'architect'],
+    anchors: [
+      { href: '#explain-sandbox', label: '慢 SQL 沙盘' },
+      { href: '#explain-icp', label: 'ICP 与 type 天梯' },
+    ],
+  },
+  {
+    id: 'zerodowntime',
+    domain: 'middleware',
+    label: 'Online DDL & 无损发布',
+    subtitle: 'gh-ost / pt-osc 影子表 · MDL 锁 · Expand-Contract',
+    keywords: ['gh-ost', 'pt-osc', 'online ddl', 'mdl', 'expand-contract', '无损发布', '改字段'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v7',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#ddl-ghost', label: 'gh-ost 影子表' },
+      { href: '#ddl-expand', label: 'Expand-Contract 边界' },
     ],
   },
   {
@@ -471,6 +509,21 @@ export const TOPICS: TopicMeta[] = [
     ],
   },
   {
+    id: 'distid',
+    domain: 'middleware',
+    label: '分布式 ID & UUIDv7',
+    subtitle: 'Leaf 双 Buffer · NTP 时钟回拨 · UUIDv4 vs v7 页分裂',
+    keywords: ['分布式id', 'leaf', 'uuidv7', 'uuidv4', 'snowflake', '时钟回拨', '页分裂'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v7',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#id-leaf', label: 'Leaf 双 Buffer' },
+      { href: '#id-uuidv7', label: 'UUIDv7 vs v4' },
+    ],
+  },
+  {
     id: 'redis',
     domain: 'middleware',
     label: 'Redis 跳表 & Rehash',
@@ -506,8 +559,8 @@ export const TOPICS: TopicMeta[] = [
     label: 'Elasticsearch 内核',
     subtitle: '倒排索引 · NRT Refresh/Flush · 深分页',
     keywords: ['elasticsearch', 'es', '倒排索引', 'nrt', 'refresh', 'search_after', '深分页'],
-    depth: 'standard',
-    readMinutes: 14,
+    depth: 'flagship',
+    readMinutes: 16,
     version: 'v3',
     tracks: ['mid', 'senior'],
     anchors: [
@@ -519,10 +572,10 @@ export const TOPICS: TopicMeta[] = [
     id: 'mq',
     domain: 'middleware',
     label: 'Kafka / RocketMQ',
-    subtitle: '防丢/幂等/顺序/积压 · sendfile 零拷贝',
-    keywords: ['kafka', 'rocketmq', 'mq', '零拷贝', 'sendfile', '积压', '幂等', '顺序消息'],
-    depth: 'standard',
-    readMinutes: 15,
+    subtitle: '防丢/幂等 · Rebalance 演进 · CommitLog · 零拷贝',
+    keywords: ['kafka', 'rocketmq', 'mq', '零拷贝', 'sendfile', 'rebalance', 'commitlog'],
+    depth: 'flagship',
+    readMinutes: 18,
     version: 'v2',
     tracks: ['mid', 'senior', 'architect'],
     anchors: [
@@ -598,14 +651,29 @@ export const TOPICS: TopicMeta[] = [
     domain: 'distributed',
     label: 'Nacos & Sentinel',
     subtitle: 'CP/AP 长轮询 · LeapArray 滑动窗口限流',
-    keywords: ['nacos', 'sentinel', '注册中心', '限流', '滑动窗口', '微服务'],
-    depth: 'standard',
-    readMinutes: 14,
+    keywords: ['nacos', 'sentinel', '注册中心', '限流', '熔断器', '滑动窗口', '微服务'],
+    depth: 'flagship',
+    readMinutes: 16,
     version: 'v2',
     tracks: ['mid', 'senior'],
     anchors: [
       { href: '#gov-nacos', label: 'Nacos CP/AP' },
       { href: '#gov-sentinel', label: 'Sentinel 滑动窗口' },
+    ],
+  },
+  {
+    id: 'protobuf',
+    domain: 'distributed',
+    label: 'Protobuf & gRPC/Triple',
+    subtitle: '实时字节编码 · Varint/ZigZag · Schema 演进红线',
+    keywords: ['protobuf', 'varint', 'zigzag', 'grpc', 'dubbo', 'triple', 'rpc', '序列化'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v7',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#pb-varint', label: '字节编码器' },
+      { href: '#pb-compat', label: '兼容演化矩阵' },
     ],
   },
   {
@@ -627,10 +695,10 @@ export const TOPICS: TopicMeta[] = [
     id: 'disttx',
     domain: 'distributed',
     label: '分布式事务',
-    subtitle: 'Seata AT · TCC · RocketMQ 半消息回查',
-    keywords: ['seata', 'at', 'tcc', '分布式事务', '半消息', 'saga'],
-    depth: 'standard',
-    readMinutes: 14,
+    subtitle: 'Seata AT · TCC 三大异常防护 · RocketMQ 半消息',
+    keywords: ['seata', 'at', 'tcc', '空回滚', '悬挂', '分布式事务', '半消息', 'saga'],
+    depth: 'flagship',
+    readMinutes: 16,
     version: 'v2',
     tracks: ['senior', 'architect'],
     anchors: [{ href: '#dist-tx', label: 'AT / TCC / 半消息' }],
@@ -744,6 +812,21 @@ export const TOPICS: TopicMeta[] = [
     ],
   },
   {
+    id: 'playbook',
+    domain: 'ha',
+    label: '线上事故排障剧本',
+    subtitle: '3 场多阶段 P1/P2 事故演练 · 线索决策与复盘打分',
+    keywords: ['事故', '排障', 'playbook', 'sre', 'p99', 'oomkilled', 'rebalance', '复盘'],
+    depth: 'flagship',
+    readMinutes: 20,
+    version: 'v8',
+    tracks: ['senior', 'architect', 'ai'],
+    anchors: [
+      { href: '#pb-scenarios', label: '事故演练台' },
+      { href: '#pb-postmortem', label: '复盘评分' },
+    ],
+  },
+  {
     id: 'capacity',
     domain: 'ha',
     label: '容量评估计算器',
@@ -766,8 +849,8 @@ export const TOPICS: TopicMeta[] = [
     label: 'K8s 探针 & 优雅停机',
     subtitle: 'preStop 摘流 · 防发布期 502 · 探针分工',
     keywords: ['k8s', 'kubernetes', '探针', 'prestop', '优雅停机', '502', 'docker'],
-    depth: 'standard',
-    readMinutes: 14,
+    depth: 'flagship',
+    readMinutes: 16,
     version: 'v2',
     tracks: ['mid', 'senior', 'architect'],
     anchors: [
@@ -794,10 +877,10 @@ export const TOPICS: TopicMeta[] = [
     id: 'netty',
     domain: 'cloud',
     label: 'Netty & 虚拟线程',
-    subtitle: 'Reactor 粘包拆包 · JDK 21 Loom M:N',
-    keywords: ['netty', 'reactor', '粘包', '虚拟线程', 'loom', 'java21', 'epoll'],
-    depth: 'standard',
-    readMinutes: 14,
+    subtitle: 'Reactor 粘包 · ByteBuf 零拷贝 · JDK 21/24 Pinning',
+    keywords: ['netty', 'reactor', 'bytebuf', 'pinning', 'jep491', '虚拟线程', 'loom'],
+    depth: 'flagship',
+    readMinutes: 17,
     version: 'v2',
     tracks: ['senior', 'architect'],
     anchors: [
@@ -809,10 +892,10 @@ export const TOPICS: TopicMeta[] = [
     id: 'ai',
     domain: 'cloud',
     label: 'Spring AI & RAG',
-    subtitle: 'Chunking · 余弦召回 · Rerank · 引用约束',
-    keywords: ['spring ai', 'rag', '向量', 'rerank', 'chunking', 'langchain4j'],
-    depth: 'standard',
-    readMinutes: 14,
+    subtitle: 'Chunking · BM25+向量 RRF · Rerank · 引用约束',
+    keywords: ['spring ai', 'rag', 'rrf', 'bm25', '向量', 'rerank', 'langchain4j'],
+    depth: 'flagship',
+    readMinutes: 16,
     version: 'v2',
     tracks: ['ai', 'senior'],
     anchors: [{ href: '#spring-ai-rag', label: 'RAG 检索与 Rerank' }],
@@ -830,6 +913,21 @@ export const TOPICS: TopicMeta[] = [
     anchors: [
       { href: '#mcp-flow', label: 'MCP 协议时序' },
       { href: '#mcp-budget', label: 'Token 预算与 SSE' },
+    ],
+  },
+  {
+    id: 'aigateway',
+    domain: 'cloud',
+    label: 'AI Gateway & 离线评测',
+    subtitle: '语义缓存隔离 · 429 降级路由 · Recall@K & Faithfulness',
+    keywords: ['ai gateway', '语义缓存', 'eval', 'faithfulness', 'recall', '限流', '降级路由'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v7',
+    tracks: ['ai', 'senior', 'architect'],
+    anchors: [
+      { href: '#aigw-router', label: 'AI 网关与缓存阈值' },
+      { href: '#aigw-eval', label: 'RAG 离线评测' },
     ],
   },
 ];

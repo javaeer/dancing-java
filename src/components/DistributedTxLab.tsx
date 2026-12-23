@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 type TxMode = 'seata_at' | 'tcc' | 'mq_half';
 
@@ -62,6 +63,7 @@ export function DistributedTxLab() {
   const [mode, setMode] = useState<TxMode>('seata_at');
   const [shouldFail, setShouldFail] = useState(true);
   const [stepIdx, setStepIdx] = useState(0);
+  const [tccCase, setTccCase] = useState<'empty' | 'suspend' | 'idempotent'>('empty');
 
   const steps = getTxSteps(mode, shouldFail);
   const clampedIdx = Math.min(stepIdx, steps.length - 1);
@@ -216,6 +218,78 @@ export function DistributedTxLab() {
           </div>
         </div>
       </section>
+
+      {/* Lab 2: TCC 3 Guardrails Simulator */}
+      <section className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
+        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 02 · TCC 三大异常防护（`tx_branch_log` 分支控制表实操）</div>
+            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">为什么裸写 Try / Confirm / Cancel 上线一定出资损？</h2>
+          </div>
+          <div className="flex flex-wrap gap-1 p-1 bg-[#E2E6EC]/60 rounded-md">
+            {(
+              [
+                { id: 'empty', label: '① 空回滚' },
+                { id: 'suspend', label: '② 悬挂' },
+                { id: 'idempotent', label: '③ 重复幂等' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTccCase(item.id)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer ${
+                  tccCase === item.id ? 'bg-white text-[#1D4ED8] shadow-xs' : 'text-[#475569]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="p-4 rounded-lg bg-[#FEF2F2] border border-[#FECACA] space-y-1.5">
+            <div className="font-bold text-[#B91C1C]">
+              {tccCase === 'empty' ? '事故：网络丢包，Try 根本没到就收到了 Cancel' : tccCase === 'suspend' ? '事故：Cancel 先完成回滚，阻塞在路上的旧 Try 突然抵达' : '事故：TC 未收到 Confirm ACK，反复重试 Confirm'}
+            </div>
+            <p className="text-[#7F1D1D] leading-relaxed">
+              {tccCase === 'empty'
+                ? '如果 Cancel 直接执行 frozen -= 1，会把别人正常冻结的库存或余额误释放（凭空多出资金）！'
+                : tccCase === 'suspend'
+                  ? '迟到的 Try 若照常冻结用户 100 元，由于全局事务早已结束不会再发 Cancel，这 100 元将永久锁死！'
+                  : '若 Confirm 不幂等，每次重试都会多扣一次钱/多发一次券。'}
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-[#F0FDFA] border border-[#99F6E4] space-y-1.5">
+            <div className="font-bold text-[#0F766E]">护栏解法（唯一键 `(xid, branch_id)`）</div>
+            <p className="text-[#115E59] leading-relaxed">
+              {tccCase === 'empty'
+                ? 'Cancel 查不到 Try 记录 → 插入一条 state = ROLLBACKED 的占位行，直接返回成功（不执行业务解冻）！'
+                : tccCase === 'suspend'
+                  ? '迟到的 Try 试图 INSERT (xid, branch_id, state=TRIED) → 触发唯一键冲突，发现已有 ROLLBACKED 记录，直接拒绝冻结！'
+                  : 'Confirm 执行前先按唯一键校验当前状态是否为 TRIED，通过 CAS UPDATE state=CONFIRMED WHERE state=TRIED 保证只扣一次！'}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <FollowUpPanel
+        items={[
+          {
+            q: 'Seata AT 模式遇到热点商品扣库存为什么性能差？',
+            intent: '考察 AT 锁粒度瓶颈',
+            answer:
+              '虽然 AT 在一阶段提交了本地 MySQL 事务并释放行锁，但 TC 上依然持有该主键的「全局写锁」直到二阶段结束。高并发争抢同一行 sku_id 时，大量线程会在 TC 全局锁上排队重试，吞吐断崖式下跌。',
+          },
+          {
+            q: '本地消息表 vs RocketMQ 事务消息，中小团队更推荐哪一个？',
+            intent: '考察务实架构选型',
+            answer:
+              '本地消息表（Transactional Outbox）零依赖任何 MQ 高级特性，只要能用同一 DB 事务写业务行 + outbox 表，再靠定时任务/Debezium 投递，Kafka/RabbitMQ 全部适用，运维与排错心智负担更低。',
+          },
+        ]}
+      />
     </div>
   );
 }

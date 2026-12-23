@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 type LoaderScenario = 'string' | 'custom' | 'jdbc' | 'tomcat';
 
@@ -75,7 +76,10 @@ const SCENARIO_DATA: Record<
 
 export function ClassLoaderLab() {
   const [scenario, setScenario] = useState<LoaderScenario>('string');
+  const [sameLoader, setSameLoader] = useState(false);
+  const [sameName, setSameName] = useState(true);
   const data = SCENARIO_DATA[scenario];
+  const isSameClass = sameLoader && sameName;
 
   return (
     <div className="max-w-[1320px] mx-auto px-6">
@@ -204,6 +208,65 @@ export function ClassLoaderLab() {
           </p>
         </div>
       </section>
+
+      <section className="pb-14">
+        <div className="bg-white border border-[#E2E6EC] rounded-lg p-6 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-mono text-[#1D4ED8] font-medium">02. 旗舰深挖：类唯一性判定与 Arthas / 热部署类隔离</div>
+              <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+                模拟 JVM 的 Class Identity 判定：(fullClassName, classLoaderInstance)
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setSameName((v) => !v)}
+                className={`px-3 py-1.5 rounded border font-semibold cursor-pointer ${
+                  sameName ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]' : 'border-[#CBD5E1] bg-white text-[#475569]'
+                }`}
+              >
+                全限定类名：{sameName ? '相同' : '不同'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSameLoader((v) => !v)}
+                className={`px-3 py-1.5 rounded border font-semibold cursor-pointer ${
+                  sameLoader ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]' : 'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C]'
+                }`}
+              >
+                ClassLoader 实例：{sameLoader ? '同一个' : '不同实例'}
+              </button>
+            </div>
+          </div>
+
+          <div className={`p-4 rounded-md border text-xs leading-relaxed ${isSameClass ? 'bg-[#F0FDFA] border-[#99F6E4] text-[#0F766E]' : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'}`}>
+            <strong>判定结果：{isSameClass ? '同一个 Class（instanceof = true）' : '完全不同的 Class（强转抛出 ClassCastException！）'}</strong>
+            <div className="mt-1 text-[#334155]">
+              {isSameClass
+                ? 'Metaspace 中共享唯一一份 Klass 元数据，序列化、强转与静态字段均互通。'
+                : '即便字节码一模一样，只要加载器实例不同，JVM 就会视为两个独立类型；这正是 OSGi 插件隔离、Spring Boot DevTools 双加载器热重启、以及 Arthas 自身用独立 ClassLoader 挂载避免污染业务依赖的核心原理。'}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <FollowUpPanel
+        items={[
+          {
+            q: 'Metaspace OOM（OutOfMemoryError: Metaspace）通常是什么引起的？',
+            intent: '考察类卸载条件与内存泄漏排查',
+            answer:
+              '常见于动态代理（CGLIB / ByteBuddy / Groovy 脚本）在循环中不断生成新类，且对应 ClassLoader 无法满足卸载条件。JVM 卸载一个类必须同时满足：① 该类所有实例已被回收；② 加载该类的 ClassLoader 已被回收；③ 该类的 Class 对象无任何引用。',
+          },
+          {
+            q: '为什么线上 Arthas 可以在不重启 JVM 的情况下热修复类（retransform）？',
+            intent: '考察 Instrumentation 与字节码增强',
+            answer:
+              'Arthas 通过 Attach API 把 Agent 注入目标 JVM（自身用独立 ArthasClassLoader 隔离依赖），再调用 Instrumentation.retransformClasses 替换方法字节码（限制：不能新增/删除字段或修改方法签名）。',
+          },
+        ]}
+      />
     </div>
   );
 }

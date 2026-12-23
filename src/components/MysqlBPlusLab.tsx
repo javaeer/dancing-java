@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FollowUpPanel } from './lab/LabKit';
 
 type QueryMode = 'point' | 'range' | 'secondary';
 
@@ -11,6 +12,8 @@ const ROW_PRESETS = [
 export function MysqlBPlusLab() {
   const [rows, setRows] = useState(20_000_000);
   const [mode, setMode] = useState<QueryMode>('range');
+  const [matchedRows, setMatchedRows] = useState(500);
+  const [useCovering, setUseCovering] = useState(false);
 
   // Exact InnoDB 16KB page capacity modeling:
   // B+ tree non-leaf: bigint PK (8B) + page ptr (6B) = 14B -> ~1170 fanout per 16KB page
@@ -265,6 +268,89 @@ export function MysqlBPlusLab() {
           </div>
         </div>
       </section>
+
+      {/* Section 03: Covering Index & Back-Table Cost Estimator */}
+      <section className="pb-14">
+        <div className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
+          <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-mono text-[#1D4ED8] font-medium">03. 旗舰深挖：覆盖索引 vs 二级索引回表成本估算</div>
+              <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+                为什么匹配行数多时，优化器宁愿放弃索引走全表扫描？
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUseCovering((v) => !v)}
+              className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer self-start lg:self-auto ${
+                useCovering ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]' : 'border-[#B45309] bg-[#FFFBEB] text-[#B45309]'
+              }`}
+            >
+              {useCovering ? '当前：覆盖索引 (SELECT id, name)' : '当前：需要回表 (SELECT *)'}
+            </button>
+          </div>
+          <div className="p-6 space-y-5">
+            <label className="flex flex-wrap items-center gap-3 text-xs text-[#475569]">
+              <span className="whitespace-nowrap">二级索引扫描命中行数</span>
+              <input
+                type="range"
+                min={10}
+                max={20000}
+                step={10}
+                value={matchedRows}
+                onChange={(e) => setMatchedRows(Number(e.target.value))}
+                className="w-64 accent-[#1D4ED8]"
+              />
+              <span className="font-mono font-bold text-[#0F172A] tabular-nums">{matchedRows.toLocaleString()} 行</span>
+            </label>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div className="p-4 rounded-md bg-[#F8FAFC] border border-[#E2E6EC]">
+                <div className="text-[#64748B]">二级索引顺序扫描页数</div>
+                <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#0F172A]">
+                  {Math.max(1, Math.ceil(matchedRows / 250))} 页
+                </div>
+                <div className="mt-1 text-[11px] text-[#64748B]">约 250 条二级索引记录/16KB 页</div>
+              </div>
+              <div className={`p-4 rounded-md border ${useCovering ? 'bg-[#F0FDFA] border-[#99F6E4]' : 'bg-[#FEF2F2] border-[#FECACA]'}`}>
+                <div className="text-[#64748B]">聚簇索引随机回表 I/O</div>
+                <div className={`mt-1 text-2xl font-bold font-mono tabular-nums ${useCovering ? 'text-[#0F766E]' : 'text-[#B91C1C]'}`}>
+                  {useCovering ? '0 次' : `~${matchedRows.toLocaleString()} 次`}
+                </div>
+                <div className="mt-1 text-[11px] text-[#475569]">
+                  {useCovering ? '索引已包含全部查询列，直接返回' : '按主键离散跳页随机读取（可通过 MRR 排序缓解）'}
+                </div>
+              </div>
+              <div className="p-4 rounded-md bg-[#F8FAFC] border border-[#E2E6EC]">
+                <div className="text-[#64748B]">优化器策略建议</div>
+                <div className="mt-1 text-sm font-bold text-[#0F172A]">
+                  {useCovering
+                    ? '极速命中覆盖索引 (Extra: Using index)'
+                    : matchedRows > 8000
+                      ? '回表成本过高 → 可能退化为全表顺序扫'
+                      : '走二级索引 + 回表（可开启 MRR 批量排序）'}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <FollowUpPanel
+        items={[
+          {
+            q: 'MySQL 主键为什么推荐自增 BIGINT 而不是随机 UUID？',
+            intent: '考察 B+ 树页分裂与存储碎片',
+            answer:
+              '自增主键每次只在最右侧叶子页顺序追加，写放大极小；随机 UUID 会把新记录插到已有满页中间，频繁触发 16KB 页分裂（Page Split）、产生大量磁盘碎片与随机 I/O，同时 36 字节字符串主键会让所有二级索引膨胀数倍。若需分布式 ID，优先雪花算法或有序 UUIDv7。',
+          },
+          {
+            q: 'Buffer Pool 为什么不用普通 LRU，而要设计成 Midpoint Insertion LRU？',
+            intent: '考察 InnoDB 内存防污染机制',
+            answer:
+              '普通 LRU 遇到一次全表扫描或 mysqldump，会把热点索引页全部挤出内存！InnoDB 把 LRU 拆为 Young 区（5/8）和 Old 区（3/8），新读入的页先放 Old 区头部，只有停留超过 innodb_old_blocks_time（默认 1s）且再次被访问才晋升 Young 区。',
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw, Search } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 interface DocItem {
   id: string;
@@ -58,12 +59,12 @@ export function EsInternalsLab() {
   const [selectedTerm, setSelectedTerm] = useState<string>('分布式');
   const [nrtIdx, setNrtIdx] = useState(1);
   const [pageMode, setPageMode] = useState<'from_size' | 'search_after'>('search_after');
+  const [shardCount, setShardCount] = useState(5);
+  const [targetOffset, setTargetOffset] = useState(10000);
 
   const hitIds = INVERTED_INDEX[selectedTerm] ?? [];
   const nrt = NRT_STEPS[nrtIdx];
 
-  const shardCount = 5;
-  const targetOffset = 10000;
   const pageSize = 10;
 
   return (
@@ -274,31 +275,80 @@ export function EsInternalsLab() {
           </div>
         </div>
 
-        <div className="p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-4 border border-[#E2E6EC] rounded-md bg-[#F8FAFC]">
-            <div className="text-[#64748B]">单个分片返回文档数</div>
-            <div className={`mt-1 text-2xl font-bold font-mono tabular-nums ${pageMode === 'search_after' ? 'text-[#0F766E]' : 'text-[#B91C1C]'}`}>
-              {pageMode === 'search_after' ? `${pageSize} 条` : `${(targetOffset + pageSize).toLocaleString()} 条`}
+        <div className="p-6 space-y-5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="bg-[#F8FAFC] border border-[#E2E6EC] rounded-lg p-3.5 space-y-1.5 block">
+              <div className="flex justify-between">
+                <span className="font-semibold text-[#0F172A]">主分片数量（Primary Shards）</span>
+                <span className="font-mono font-bold text-[#1D4ED8]">{shardCount} 分片</span>
+              </div>
+              <input type="range" min={1} max={20} value={shardCount} onChange={(e) => setShardCount(Number(e.target.value))} className="w-full accent-[#1D4ED8]" />
+            </label>
+            <label className="bg-[#F8FAFC] border border-[#E2E6EC] rounded-lg p-3.5 space-y-1.5 block">
+              <div className="flex justify-between">
+                <span className="font-semibold text-[#0F172A]">目标偏移量（from）</span>
+                <span className="font-mono font-bold text-[#B45309]">{targetOffset.toLocaleString()}</span>
+              </div>
+              <input type="range" min={1000} max={100000} step={1000} value={targetOffset} onChange={(e) => setTargetOffset(Number(e.target.value))} className="w-full accent-[#B45309]" />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="p-4 border border-[#E2E6EC] rounded-md bg-[#F8FAFC]">
+              <div className="text-[#64748B]">单个分片返回文档数</div>
+              <div className={`mt-1 text-2xl font-bold font-mono tabular-nums ${pageMode === 'search_after' ? 'text-[#0F766E]' : 'text-[#B91C1C]'}`}>
+                {pageMode === 'search_after' ? `${pageSize} 条` : `${(targetOffset + pageSize).toLocaleString()} 条`}
+              </div>
+            </div>
+            <div className="p-4 border border-[#E2E6EC] rounded-md bg-[#F8FAFC]">
+              <div className="text-[#64748B]">协调节点汇总排序总量</div>
+              <div className={`mt-1 text-2xl font-bold font-mono tabular-nums ${pageMode === 'search_after' ? 'text-[#0F766E]' : 'text-[#B91C1C]'}`}>
+                {pageMode === 'search_after'
+                  ? `${shardCount * pageSize} 条`
+                  : `${(shardCount * (targetOffset + pageSize)).toLocaleString()} 条`}
+              </div>
+            </div>
+            <div className="p-4 border border-[#E2E6EC] rounded-md bg-[#F8FAFC]">
+              <div className="text-[#64748B]">核心机制差异</div>
+              <div className="mt-1 text-[#334155] leading-relaxed">
+                {pageMode === 'search_after'
+                  ? '携带上一页末尾排序键（如 [timestamp, _id]）+ PIT 快照，复杂度稳定 O(size)。'
+                  : `默认值 index.max_result_window=10000；当前 ${shardCount * (targetOffset + pageSize) > 100000 ? '已严重超标，极易把协调节点 Heap OOM 打爆！' : '随偏移线性暴涨。'}`}
+              </div>
             </div>
           </div>
-          <div className="p-4 border border-[#E2E6EC] rounded-md bg-[#F8FAFC]">
-            <div className="text-[#64748B]">协调节点汇总排序总量</div>
-            <div className={`mt-1 text-2xl font-bold font-mono tabular-nums ${pageMode === 'search_after' ? 'text-[#0F766E]' : 'text-[#B91C1C]'}`}>
-              {pageMode === 'search_after'
-                ? `${shardCount * pageSize} 条`
-                : `${(shardCount * (targetOffset + pageSize)).toLocaleString()} 条`}
+
+          <div className="space-y-1">
+            <div className="flex justify-between text-[11px] font-mono text-[#64748B]">
+              <span>协调节点堆内存排序压力</span>
+              <span>{pageMode === 'search_after' ? '恒定 <1%' : `${Math.min(100, Math.round((shardCount * (targetOffset + pageSize)) / 20000))}%`}</span>
             </div>
-          </div>
-          <div className="p-4 border border-[#E2E6EC] rounded-md bg-[#F8FAFC]">
-            <div className="text-[#64748B]">核心机制差异</div>
-            <div className="mt-1 text-[#334155] leading-relaxed">
-              {pageMode === 'search_after'
-                ? '携带上一页末尾排序键（如 [timestamp, _id]）作为游标，复杂度 O(size)，适合无限下拉。'
-                : '默认 index.max_result_window=10000 保护；越深翻协调节点堆内存越容易 OOM。'}
+            <div className="h-3 rounded-full bg-[#F1F5F9] overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${pageMode === 'search_after' ? 'bg-[#0F766E]' : 'bg-[#B91C1C]'}`}
+                style={{ width: pageMode === 'search_after' ? '2%' : `${Math.min(100, Math.max(4, Math.round((shardCount * (targetOffset + pageSize)) / 20000)))}%` }}
+              />
             </div>
           </div>
         </div>
       </section>
+
+      <FollowUpPanel
+        items={[
+          {
+            q: 'ES 主分片数一旦建好为什么不能直接改？多租户场景怎么用 routing？',
+            intent: '考察分片路由与容量规划',
+            answer:
+              '文档落盘遵循 hash(_routing) % number_of_primary_shards。改分片数会导致历史文档定位全部错乱，只能新建索引 + _reindex。多租户可指定 routing=tenantId 让同租户写入同一分片，查询时只打 1 个分片大幅降低扇出开销（前提是防大租户热点）。',
+          },
+          {
+            q: 'ES 写入 QPS 突然打满 CPU 和磁盘 IO，优先调哪几个参数？',
+            intent: '考察线上写入优化',
+            answer:
+              '① refresh_interval 从 1s 调大到 30s（或批量导数时设为 -1）；② translog.durability 按容忍度改 async；③ 客户端用 Bulk 批处理（每批 5–15MB）替代逐条写入。',
+          },
+        ]}
+      />
     </div>
   );
 }

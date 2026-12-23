@@ -2,6 +2,18 @@
 
 本文件记录 **Dancing Java** 的重要版本演进。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [8.0.0] - 2026-12-23
+
+### 新增
+- **v8 线上事故排障剧本 (`IncidentPlaybookLab`)**：3 场多阶段 P1/P2 事故演练（大促 P99 飙升、K8s OOMKilled 137、Kafka Rebalance 积压），含监控线索、止血决策后果与复盘评分。
+- **v7 五大真实生产专题**：MySQL `EXPLAIN` 慢 SQL 重写与 ICP、`gh-ost` Online DDL & Expand-Contract 无损发布、Protobuf 字节级 Varint/ZigZag 编码器与 Schema 兼容矩阵、Leaf 双 Buffer 与 UUIDv7、AI Gateway 语义缓存隔离与 RAG 离线评测（全站共 **51 个全旗舰专题 / 55 个页面**）。
+- **Vitest 单元测试与 CI 门禁**：新增 `tests/simulators.test.ts`，覆盖 Protobuf Varint/ZigZag、M/M/1 排队模型、HashMap 模拟器与全站目录完整性，并接入 `.github/workflows/ci.yml`。
+- **PWA 离线安装支持**：集成 `vite-plugin-pwa`、自定义 PNG/SVG 图标、离线提示条 `OfflineIndicator` 与桌面/iOS 安装引导 `PWAInstallButton`（兼容 GitHub Pages 子路径 `VITE_BASE_PATH`）。
+- **模拟面试扩充**：题库由 42 题扩展至 **50 题**。
+
+### 优化
+- **v6 全站旗舰化**：将早期全部 11 个标准实验（MQ、ES、JVM GC、微服务治理、分布式事务、Netty/虚拟线程、Spring AI RAG、K8s 优雅停机、MySQL B+ 树、双亲委派、TreeMap 红黑树）统一升级至旗舰深度并补齐 `FollowUpPanel`。
+
 ## [5.0.0] - 2026-12-23
 
 ### 新增

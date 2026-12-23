@@ -8,7 +8,7 @@ interface InterviewRoadmapProps {
 
 const VERSION_GROUPS: Array<{
   id: string;
-  version: 'v1' | 'v2' | 'v3' | 'v4' | 'v5';
+  version: 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v7' | 'v8';
   title: string;
   badge: string;
   badgeColor: string;
@@ -49,10 +49,26 @@ const VERSION_GROUPS: Array<{
   {
     id: 'roadmap-v5',
     version: 'v5',
-    title: '阶段 13 · v5 市场底层与进阶补齐',
+    title: '阶段 13 · v5 市场底层与进阶补齐（v6 全站已升至旗舰）',
     badge: 'v5 · 6 旗舰专题',
     badgeColor: '#6D28D9',
-    desc: '直攻资深后端与架构深水区：K8s cgroup/HPA/金丝雀、Linux epoll/堆外内存 RSS 解剖、Raft 5 节点选主与分区恢复、LSM-Tree vs B+ 树放大权衡、DDD 限界上下文建模与 Java 21–25 结构化并发/AOT 启动。',
+    desc: '直攻资深后端与架构深水区：K8s cgroup/HPA/金丝雀、Linux epoll/堆外内存 RSS 解剖、Raft 5 节点选主与分区恢复、LSM-Tree vs B+ 树放大权衡、DDD 限界上下文建模与 Java 21–25 结构化并发/AOT 启动。v6 已将早期 11 个标准实验全部补齐至旗舰深度。',
+  },
+  {
+    id: 'roadmap-v7',
+    version: 'v7',
+    title: '阶段 14 · v7 真实生产深水区专题',
+    badge: 'v7 · 5 旗舰专题',
+    badgeColor: '#0F766E',
+    desc: '补齐高频线上硬核能力：MySQL EXPLAIN 慢 SQL 重写与 ICP、gh-ost Online DDL 与 Expand-Contract 无损发布、Protobuf 字节级 Varint/ZigZag 编码、Leaf 双 Buffer 与 UUIDv7、以及 AI Gateway 语义缓存与离线评测。',
+  },
+  {
+    id: 'roadmap-v8',
+    version: 'v8',
+    title: '阶段 15 · v8 线上事故排障剧本与工程闭环',
+    badge: 'v8 · 综合实战',
+    badgeColor: '#0F172A',
+    desc: '3 场真实多阶段 P1/P2 事故排障演练（P99 飙升、K8s OOMKilled 137、Kafka Rebalance 积压），并配备 50 题口述自测、Vitest 单元测试门禁与离线 PWA 安装支持。',
   },
 ];
 
@@ -63,13 +79,13 @@ export function InterviewRoadmap({ onNavigateTopic, completed = [] }: InterviewR
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
       <section className="max-w-4xl space-y-3">
         <div className="text-xs font-mono font-medium text-[#64748B]">
-          完整五代演进路线图 · {STUDY_TOPICS.length} 大专题 + 42 题模拟面试与口述自检
+          完整八代演进路线图 · {STUDY_TOPICS.length} 大全旗舰专题 + 50 题模拟面试与口述自检
         </div>
         <h1 className="text-[clamp(1.65rem,3.4vw,2.85rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
-          从「八股底层」到「真实市场全栈架构」
+          从「八股底层」到「真实市场全栈架构与事故指挥」
         </h1>
         <p className="text-[14.5px] sm:text-[15px] leading-[1.72] text-[#475569] max-w-[70ch]">
-          路线图现已同步全部 v1–v5 专题，并诚实标注每个专题的深度级别（<strong className="text-[#0F172A]">旗舰深挖</strong> vs <strong className="text-[#0F172A]">标准实验</strong>）。
+          v6–v8 已将全站 {STUDY_TOPICS.length} 个学习专题<strong className="text-[#0F172A]"> 100% 升级至旗舰深挖级别</strong>，并新增生产级线上排障剧本与离线 PWA 支持。
           当前已完成 <strong className="font-mono text-[#0F766E]">{doneCount}/{STUDY_TOPICS.length}</strong>。
         </p>
       </section>
@@ -77,8 +93,8 @@ export function InterviewRoadmap({ onNavigateTopic, completed = [] }: InterviewR
       <div className="space-y-8">
         {VERSION_GROUPS.map((group) => {
           const items = TOPICS.filter((t) => {
-            if (group.version === 'v5') {
-              return t.version === 'v5' && t.domain !== 'overview';
+            if (group.version === 'v5' || group.version === 'v7' || group.version === 'v8') {
+              return t.version === group.version && t.domain !== 'overview';
             }
             if (group.version === 'v4') {
               return t.version === 'v4' && t.id !== 'home' && t.id !== 'roadmap' && t.id !== 'jd';
@@ -87,8 +103,8 @@ export function InterviewRoadmap({ onNavigateTopic, completed = [] }: InterviewR
           });
 
           const groupBadge =
-            group.version === 'v5'
-              ? `v5 · ${items.length} 旗舰专题`
+            group.version === 'v5' || group.version === 'v7' || group.version === 'v8'
+              ? `${group.version} · ${items.length} 旗舰专题`
               : `${group.version} · ${items.length} 专题`;
 
           return (

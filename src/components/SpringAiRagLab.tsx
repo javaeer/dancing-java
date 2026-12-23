@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 interface RagChunk {
   id: string;
@@ -7,6 +8,7 @@ interface RagChunk {
   text: string;
   // 4D illustrative semantic feature vector: [refund, latency, cache, transaction]
   vec: [number, number, number, number];
+  bm25Score: Record<'refund' | 'cache', number>; // illustrative lexical match score
   rerankBoost: number; // simulated cross-encoder semantic adjustment
   tag: string;
 }
@@ -34,6 +36,7 @@ const CORPUS_CHUNKS: RagChunk[] = [
     source: 'order-runbook.md §3.2',
     text: 'Seata AT 通过 before/after undo_log 生成反向补偿 SQL，TCC 通过 Cancel 释放预留资金并校验防悬挂表。',
     vec: [0.85, 0.15, 0.05, 0.96],
+    bm25Score: { refund: 8.4, cache: 1.2 },
     rerankBoost: 0.08,
     tag: '核心语义命中',
   },
@@ -42,6 +45,7 @@ const CORPUS_CHUNKS: RagChunk[] = [
     source: 'faq-legacy.md §1.4',
     text: '系统曾记录一条「退款」关键字的旧版前端弹窗样式调整说明，不涉及后端事务逻辑。',
     vec: [0.88, 0.05, 0.0, 0.15],
+    bm25Score: { refund: 9.2, cache: 0.5 },
     rerankBoost: -0.35,
     tag: '词面撞车噪音',
   },
@@ -50,6 +54,7 @@ const CORPUS_CHUNKS: RagChunk[] = [
     source: 'redis-sop.md §2.1',
     text: '缓存击穿场景建议使用 SET NX 互斥锁单线程回源，或采用逻辑过期异步后台刷新，避免万级请求直击主库。',
     vec: [0.0, 0.72, 0.99, 0.08],
+    bm25Score: { refund: 0.8, cache: 9.6 },
     rerankBoost: 0.09,
     tag: '核心语义命中',
   },
@@ -58,6 +63,7 @@ const CORPUS_CHUNKS: RagChunk[] = [
     source: 'mq-guide.md §4.0',
     text: 'RocketMQ 半消息配合事务状态回查机制，可消除本地 DB 事务与发消息之间的双写不一致窗口。',
     vec: [0.7, 0.25, 0.1, 0.9],
+    bm25Score: { refund: 6.1, cache: 1.9 },
     rerankBoost: 0.04,
     tag: '相关补充',
   },
@@ -79,17 +85,31 @@ function cosineSimilarity(a: number[], b: number[]): number {
 export function SpringAiRagLab() {
   const [queryId, setQueryId] = useState<'refund' | 'cache'>('refund');
   const [enableRerank, setEnableRerank] = useState(true);
+  const [enableHybridRrf, setEnableHybridRrf] = useState(true);
   const [chunkOverlap, setChunkOverlap] = useState<'0%' | '15%'>('15%');
   const [topK, setTopK] = useState(2);
 
   const activeQuery = RAG_QUERIES.find((q) => q.id === queryId) ?? RAG_QUERIES[0];
 
+  const denseOrder = [...CORPUS_CHUNKS]
+    .map((c) => ({ id: c.id, score: cosineSimilarity(activeQuery.vec, c.vec) }))
+    .sort((a, b) => b.score - a.score);
+  const bm25Order = [...CORPUS_CHUNKS]
+    .map((c) => ({ id: c.id, score: c.bm25Score[queryId] }))
+    .sort((a, b) => b.score - a.score);
+
+  const RRF_K = 60;
   const scored = CORPUS_CHUNKS.map((chunk) => {
     const vectorScore = cosineSimilarity(activeQuery.vec, chunk.vec);
+    const bm25 = chunk.bm25Score[queryId];
+    const denseRank = denseOrder.findIndex((x) => x.id === chunk.id) + 1;
+    const bm25Rank = bm25Order.findIndex((x) => x.id === chunk.id) + 1;
+    const rrfScore = 1 / (RRF_K + denseRank) + 1 / (RRF_K + bm25Rank);
+    const baseScore = enableHybridRrf ? rrfScore * 28 : vectorScore;
     const finalScore = enableRerank
-      ? Math.max(0, Math.min(0.99, vectorScore + chunk.rerankBoost))
-      : vectorScore;
-    return { chunk, vectorScore, finalScore };
+      ? Math.max(0, Math.min(0.99, baseScore + chunk.rerankBoost))
+      : baseScore;
+    return { chunk, vectorScore, bm25, denseRank, bm25Rank, rrfScore, finalScore };
   }).sort((a, b) => b.finalScore - a.finalScore);
 
   const recalled = scored.slice(0, topK);
@@ -133,6 +153,18 @@ export function SpringAiRagLab() {
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setEnableHybridRrf((v) => !v)}
+              className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer transition-colors ${
+                enableHybridRrf
+                  ? 'border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]'
+                  : 'border-[#CBD5E1] bg-white text-[#475569]'
+              }`}
+            >
+              BM25+向量 RRF 融合：{enableHybridRrf ? '已开启' : '纯向量'}
+            </button>
 
             <button
               type="button"
@@ -193,7 +225,7 @@ export function SpringAiRagLab() {
 
           {/* Ranked Vector Results */}
           <div className="space-y-3">
-            {scored.map(({ chunk, vectorScore, finalScore }, idx) => {
+            {scored.map(({ chunk, vectorScore, bm25, denseRank, bm25Rank, rrfScore, finalScore }, idx) => {
               const selected = idx < topK;
               const isNoise = chunk.rerankBoost < 0;
               return (
@@ -216,8 +248,12 @@ export function SpringAiRagLab() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
-                      <span className="text-[#64748B]">粗排 Cosine: {vectorScore.toFixed(3)}</span>
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums">
+                      <span className="text-[#64748B]">Vec #{denseRank}: {vectorScore.toFixed(2)}</span>
+                      <span className="text-[#64748B]">BM25 #{bm25Rank}: {bm25.toFixed(1)}</span>
+                      {enableHybridRrf && (
+                        <span className="text-[#1D4ED8]">RRF: {rrfScore.toFixed(4)}</span>
+                      )}
                       <span className={`font-bold ${selected ? 'text-[#0F766E]' : 'text-[#475569]'}`}>
                         终分: {finalScore.toFixed(3)}
                       </span>
@@ -230,6 +266,12 @@ export function SpringAiRagLab() {
                 </div>
               );
             })}
+          </div>
+
+          <div className="p-4 rounded-md bg-[#F8FAFC] border border-[#E2E6EC] text-xs text-[#475569] leading-relaxed">
+            <strong className="text-[#0F172A]">混合检索公式（Reciprocal Rank Fusion, k=60）：</strong>
+            <span className="font-mono ml-1 text-[#1D4ED8]">RRF(d) = 1/(60 + rank_dense) + 1/(60 + rank_bm25)</span>。
+            它只依赖名次而不依赖不同打分器的量纲（Cosine 在 0~1，BM25 在 0~20+），既能捕捉「语义改写」，又能精准命中错误码、订单号等精确词面！
           </div>
 
           {/* Assembled Prompt Preview */}
@@ -263,6 +305,22 @@ export function SpringAiRagLab() {
           </div>
         </div>
       </section>
+      <FollowUpPanel
+        items={[
+          {
+            q: '为什么线上 RAG 很少只用纯向量检索，而要上 BM25 + 向量 RRF？',
+            intent: '考察生产级检索召回率优化',
+            answer:
+              '纯 Embedding 对专有名词、报错码（如 ORA-01403）、精确 SQL 表名或版本号极易漏召回；BM25 擅长精确词面匹配。用 RRF 融合两路 Top-50 再过 Cross-Encoder Rerank 精排到 Top-5，召回率和精确度通常远高于单路检索。',
+          },
+          {
+            q: '如何避免知识库文档切分后丢失标题或主体上下文？',
+            intent: '考察 Chunking 工程实践',
+            answer:
+              '采用「按 Markdown 标题语义切分 + 15% 重叠窗口」并在每段开头注入文档面包屑路径（如《订单手册 > 退款补偿》），或用 Parent-Child 索引（小块做向量召回，命中后把完整父段喂给大模型）。',
+          },
+        ]}
+      />
     </div>
   );
 }

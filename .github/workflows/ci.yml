@@ -37,6 +37,9 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
+      - name: Run unit tests (Vitest)
+        run: npm test
+
       - name: TypeScript typecheck
         run: npm run lint
 

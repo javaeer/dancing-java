@@ -9,6 +9,7 @@ import { Header } from './components/Header';
 import { CommandSearch } from './components/CommandSearch';
 import { HomeHub } from './components/HomeHub';
 import { FloatingTopicToc, ReadingProgressBar } from './components/ReadingProgress';
+import { OfflineIndicator } from './components/PWAControls';
 import {
   DOMAINS,
   TOPICS,
@@ -52,12 +53,15 @@ const LinuxJvmOffheapLab = lazy(() => import('./components/LinuxJvmOffheapLab').
 const JavaModernLab = lazy(() => import('./components/JavaModernLab').then((m) => ({ default: m.JavaModernLab })));
 
 const MysqlBPlusLab = lazy(() => import('./components/MysqlBPlusLab').then((m) => ({ default: m.MysqlBPlusLab })));
+const MysqlExplainLab = lazy(() => import('./components/MysqlExplainLab').then((m) => ({ default: m.MysqlExplainLab })));
+const ZeroDowntimeLab = lazy(() => import('./components/ZeroDowntimeLab').then((m) => ({ default: m.ZeroDowntimeLab })));
 const MysqlMvccLab = lazy(() => import('./components/MysqlMvccLab').then((m) => ({ default: m.MysqlMvccLab })));
 const MysqlEngineLab = lazy(() => import('./components/MysqlEngineLab').then((m) => ({ default: m.MysqlEngineLab })));
 const PostgresPgVectorLab = lazy(() => import('./components/PostgresPgVectorLab').then((m) => ({ default: m.PostgresPgVectorLab })));
 const LsmTreeLab = lazy(() => import('./components/LsmTreeLab').then((m) => ({ default: m.LsmTreeLab })));
 const RaftConsensusLab = lazy(() => import('./components/RaftConsensusLab').then((m) => ({ default: m.RaftConsensusLab })));
 const ShardingLab = lazy(() => import('./components/ShardingLab').then((m) => ({ default: m.ShardingLab })));
+const DistributedIdLab = lazy(() => import('./components/DistributedIdLab').then((m) => ({ default: m.DistributedIdLab })));
 const RedisInternalsLab = lazy(() => import('./components/RedisInternalsLab').then((m) => ({ default: m.RedisInternalsLab })));
 const RedisCacheLab = lazy(() => import('./components/RedisCacheLab').then((m) => ({ default: m.RedisCacheLab })));
 const EsInternalsLab = lazy(() => import('./components/EsInternalsLab').then((m) => ({ default: m.EsInternalsLab })));
@@ -68,6 +72,7 @@ const SpringIocLab = lazy(() => import('./components/SpringIocLab').then((m) => 
 const SpringPitfallsLab = lazy(() => import('./components/SpringPitfallsLab').then((m) => ({ default: m.SpringPitfallsLab })));
 const SpringSecurityOAuthLab = lazy(() => import('./components/SpringSecurityOAuthLab').then((m) => ({ default: m.SpringSecurityOAuthLab })));
 const MicroserviceGovLab = lazy(() => import('./components/MicroserviceGovLab').then((m) => ({ default: m.MicroserviceGovLab })));
+const RpcProtobufLab = lazy(() => import('./components/RpcProtobufLab').then((m) => ({ default: m.RpcProtobufLab })));
 const DistributedLockLab = lazy(() => import('./components/DistributedLockLab').then((m) => ({ default: m.DistributedLockLab })));
 const DistributedTxLab = lazy(() => import('./components/DistributedTxLab').then((m) => ({ default: m.DistributedTxLab })));
 const ExtensibilityLab = lazy(() => import('./components/ExtensibilityLab').then((m) => ({ default: m.ExtensibilityLab })));
@@ -78,6 +83,7 @@ const MultiRegionArchLab = lazy(() => import('./components/MultiRegionArchLab').
 const ResilienceLab = lazy(() => import('./components/ResilienceLab').then((m) => ({ default: m.ResilienceLab })));
 const SystemDesignSandboxLab = lazy(() => import('./components/SystemDesignSandboxLab').then((m) => ({ default: m.SystemDesignSandboxLab })));
 const ObservabilityLab = lazy(() => import('./components/ObservabilityLab').then((m) => ({ default: m.ObservabilityLab })));
+const IncidentPlaybookLab = lazy(() => import('./components/IncidentPlaybookLab').then((m) => ({ default: m.IncidentPlaybookLab })));
 const CapacityPlannerLab = lazy(() => import('./components/CapacityPlannerLab').then((m) => ({ default: m.CapacityPlannerLab })));
 
 const K8sGracefulLab = lazy(() => import('./components/K8sGracefulLab').then((m) => ({ default: m.K8sGracefulLab })));
@@ -85,6 +91,7 @@ const K8sAdvancedLab = lazy(() => import('./components/K8sAdvancedLab').then((m)
 const NettyVirtualThreadLab = lazy(() => import('./components/NettyVirtualThreadLab').then((m) => ({ default: m.NettyVirtualThreadLab })));
 const SpringAiRagLab = lazy(() => import('./components/SpringAiRagLab').then((m) => ({ default: m.SpringAiRagLab })));
 const McpAgentLab = lazy(() => import('./components/McpAgentLab').then((m) => ({ default: m.McpAgentLab })));
+const AiGatewayEvalLab = lazy(() => import('./components/AiGatewayEvalLab').then((m) => ({ default: m.AiGatewayEvalLab })));
 
 const InterviewRoadmap = lazy(() => import('./components/InterviewRoadmap').then((m) => ({ default: m.InterviewRoadmap })));
 const JdInsightsLab = lazy(() => import('./components/JdInsightsLab').then((m) => ({ default: m.JdInsightsLab })));
@@ -557,12 +564,15 @@ export default function App() {
             {activeTopic === 'javamodern' && <JavaModernLab />}
 
             {activeTopic === 'mysql' && <MysqlBPlusLab />}
+            {activeTopic === 'sqlplan' && <MysqlExplainLab />}
+            {activeTopic === 'zerodowntime' && <ZeroDowntimeLab />}
             {activeTopic === 'mvcc' && <MysqlMvccLab />}
             {activeTopic === 'mysqlengine' && <MysqlEngineLab />}
             {activeTopic === 'postgres' && <PostgresPgVectorLab />}
             {activeTopic === 'lsmtree' && <LsmTreeLab />}
             {activeTopic === 'raft' && <RaftConsensusLab />}
             {activeTopic === 'sharding' && <ShardingLab />}
+            {activeTopic === 'distid' && <DistributedIdLab />}
             {activeTopic === 'redis' && <RedisInternalsLab />}
             {activeTopic === 'rediscache' && <RedisCacheLab />}
             {activeTopic === 'es' && <EsInternalsLab />}
@@ -573,6 +583,7 @@ export default function App() {
             {activeTopic === 'springpitfalls' && <SpringPitfallsLab />}
             {activeTopic === 'security' && <SpringSecurityOAuthLab />}
             {activeTopic === 'gov' && <MicroserviceGovLab />}
+            {activeTopic === 'protobuf' && <RpcProtobufLab />}
             {activeTopic === 'distlock' && <DistributedLockLab />}
             {activeTopic === 'disttx' && <DistributedTxLab />}
             {activeTopic === 'ext' && <ExtensibilityLab />}
@@ -583,6 +594,7 @@ export default function App() {
             {activeTopic === 'resilience' && <ResilienceLab />}
             {activeTopic === 'sysdesign' && <SystemDesignSandboxLab />}
             {activeTopic === 'obs' && <ObservabilityLab />}
+            {activeTopic === 'playbook' && <IncidentPlaybookLab />}
             {activeTopic === 'capacity' && <CapacityPlannerLab />}
 
             {activeTopic === 'k8s' && <K8sGracefulLab />}
@@ -590,6 +602,7 @@ export default function App() {
             {activeTopic === 'netty' && <NettyVirtualThreadLab />}
             {activeTopic === 'ai' && <SpringAiRagLab />}
             {activeTopic === 'mcp' && <McpAgentLab />}
+            {activeTopic === 'aigateway' && <AiGatewayEvalLab />}
           </Suspense>
         )}
 
@@ -667,6 +680,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      <OfflineIndicator />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 type RbCase = 'recolor' | 'll_right' | 'lr_double';
 
@@ -171,8 +172,11 @@ function getTreeSnapshot(rbCase: RbCase, step: number): {
 export function TreeMapRBTreeLab() {
   const [rbCase, setRbCase] = useState<RbCase>('lr_double');
   const [step, setStep] = useState(2);
+  const [nodeCount, setNodeCount] = useState(100000);
 
   const snapshot = getTreeSnapshot(rbCase, step);
+  const avlMaxH = Math.ceil(1.44 * Math.log2(nodeCount + 2));
+  const rbMaxH = Math.ceil(2 * Math.log2(nodeCount + 1));
 
   return (
     <div className="max-w-[1320px] mx-auto px-6">
@@ -312,7 +316,60 @@ export function TreeMapRBTreeLab() {
           <strong className="text-[#0F172A]">答案：</strong>
           新节点染红色只会可能违背规则 4（红红冲突），局部旋转/变色即可修复；若染黑色则必定破坏规则 5（黑高失衡），影响整棵树全局结构！
         </p>
+
+        <div className="mt-8 bg-white border border-[#E2E6EC] rounded-lg p-6 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-mono text-[#1D4ED8] font-medium">03. 旗舰深挖：红黑树 vs AVL 树（读多写少 vs 写频繁）</div>
+              <h3 className="text-base font-bold text-[#0F172A] mt-0.5">
+                节点规模缩放下的最坏树高与删除旋转成本对比
+              </h3>
+            </div>
+            <label className="flex items-center gap-3 text-xs text-[#475569]">
+              <span>元素数量 N</span>
+              <input
+                type="range"
+                min={1000}
+                max={10000000}
+                step={1000}
+                value={nodeCount}
+                onChange={(e) => setNodeCount(Number(e.target.value))}
+                className="w-40 accent-[#1D4ED8]"
+              />
+              <span className="font-mono font-bold text-[#0F172A] tabular-nums">{nodeCount.toLocaleString()}</span>
+            </label>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-md bg-[#F8FAFC] border border-[#E2E6EC] space-y-1">
+              <div className="font-semibold text-[#1D4ED8]">AVL 树（严格平衡：|hL - hR| ≤ 1）</div>
+              <div className="text-2xl font-bold font-mono tabular-nums text-[#0F172A]">最坏高度 ≤ {avlMaxH}</div>
+              <p className="text-[#475569]">查询略快，但删除节点可能引发 <strong>O(log n) 次</strong> 连环向上旋转，写性能波动大。</p>
+            </div>
+            <div className="p-4 rounded-md bg-[#F0FDFA] border border-[#99F6E4] space-y-1">
+              <div className="font-semibold text-[#0F766E]">红黑树（TreeMap / epoll / CFS 调度器）</div>
+              <div className="text-2xl font-bold font-mono tabular-nums text-[#115E59]">最坏高度 ≤ {rbMaxH}</div>
+              <p className="text-[#334155]">插入最多 <strong>2 次旋转</strong>、删除最多 <strong>3 次旋转</strong>，综合读写最稳定。</p>
+            </div>
+          </div>
+        </div>
       </section>
+
+      <FollowUpPanel
+        items={[
+          {
+            q: '除了 Java TreeMap / HashMap，Linux 内核还有哪些地方重度依赖红黑树？',
+            intent: '考察跨层数据结构视野',
+            answer:
+              '非常多！最经典的有三个：① epoll 的红黑树（高效管理数十万监听 socket fd 的增删查）；② Linux CFS 进程调度器（按 vruntime 排序挑出最饥饿进程）；③ 虚拟内存管理 VMA（快速定位地址区间）。',
+          },
+          {
+            q: 'TreeMap 的 key 如果没实现 Comparable 且没传 Comparator 会发生什么？',
+            intent: '考察 JDK 集合源码细节',
+            answer:
+              '构造 TreeMap 时不会报错，但在第一次 put(key, val) 时会抛出 ClassCastException（注意：JDK 8+ 即使只插入第一个元素也会做 compare(key, key) 类型校验！），且 TreeMap 默认不允许 null key。',
+          },
+        ]}
+      />
     </div>
   );
 }

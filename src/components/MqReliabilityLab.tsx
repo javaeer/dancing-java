@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 type MqScenario = 'loss' | 'duplicate' | 'order' | 'backlog';
 type CopyMode = 'traditional' | 'sendfile';
@@ -73,6 +74,8 @@ export function MqReliabilityLab() {
   const [scenario, setScenario] = useState<MqScenario>('loss');
   const [safeMode, setSafeMode] = useState(true);
   const [copyMode, setCopyMode] = useState<CopyMode>('sendfile');
+  const [rebalanceMode, setRebalanceMode] = useState<'eager' | 'cooperative'>('cooperative');
+  const [rebalancePhase, setRebalancePhase] = useState<0 | 1 | 2>(1);
 
   const spec = MQ_SPECS.find((s) => s.id === scenario) ?? MQ_SPECS[0];
 
@@ -311,6 +314,141 @@ export function MqReliabilityLab() {
           </div>
         </div>
       </section>
+
+      {/* Lab 3: Kafka Rebalance & RocketMQ CommitLog */}
+      <section className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
+        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 03 · 旗舰深挖：Consumer Rebalance 抖动与 RocketMQ 磁盘顺序写</div>
+            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+              新消费者 C3 加入时，Eager（全停）vs Cooperative Sticky（渐进式）差异
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex gap-1 p-1 bg-[#E2E6EC]/60 rounded-md">
+              <button
+                type="button"
+                onClick={() => setRebalanceMode('eager')}
+                className={`px-3 py-1 text-xs font-semibold rounded cursor-pointer ${rebalanceMode === 'eager' ? 'bg-white text-[#B91C1C] shadow-xs' : 'text-[#475569]'}`}
+              >
+                Eager（全员停摆）
+              </button>
+              <button
+                type="button"
+                onClick={() => setRebalanceMode('cooperative')}
+                className={`px-3 py-1 text-xs font-semibold rounded cursor-pointer ${rebalanceMode === 'cooperative' ? 'bg-white text-[#0F766E] shadow-xs' : 'text-[#475569]'}`}
+              >
+                Cooperative Sticky
+              </button>
+            </div>
+            <div className="flex gap-1 p-1 bg-[#E2E6EC]/60 rounded-md text-xs">
+              {[0, 1, 2].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setRebalancePhase(p as 0 | 1 | 2)}
+                  className={`px-2.5 py-1 rounded font-mono font-semibold cursor-pointer ${rebalancePhase === p ? 'bg-white text-[#1D4ED8] shadow-xs' : 'text-[#475569]'}`}
+                >
+                  {p === 0 ? '加入前' : p === 1 ? '重平衡中' : '稳定后'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6 space-y-5">
+          <div className="overflow-x-auto subtle-scroll border border-[#E2E6EC] rounded-lg bg-[#FCFDFF] p-4">
+            <svg viewBox="0 0 680 120" className="w-full min-w-[520px] block" role="img" aria-label="Kafka Rebalance 分区归属演进图">
+              {[
+                {
+                  name: 'Consumer C1',
+                  parts:
+                    rebalancePhase === 0 ? ['P0', 'P1', 'P2'] : rebalancePhase === 1 ? (rebalanceMode === 'eager' ? [] : ['P0', 'P1']) : ['P0', 'P1'],
+                  stopped: rebalanceMode === 'eager' && rebalancePhase === 1,
+                },
+                {
+                  name: 'Consumer C2',
+                  parts:
+                    rebalancePhase === 0 ? ['P3', 'P4', 'P5'] : rebalancePhase === 1 ? (rebalanceMode === 'eager' ? [] : ['P3', 'P4']) : ['P3', 'P4'],
+                  stopped: rebalanceMode === 'eager' && rebalancePhase === 1,
+                },
+                {
+                  name: 'Consumer C3 (新)',
+                  parts: rebalancePhase === 2 ? ['P2', 'P5'] : [],
+                  stopped: false,
+                },
+              ].map((c, idx) => {
+                const x = 18 + idx * 220;
+                return (
+                  <g key={c.name}>
+                    <rect
+                      x={x}
+                      y="14"
+                      width="202"
+                      height="90"
+                      rx="8"
+                      fill={c.stopped ? '#FEF2F2' : '#FFFFFF'}
+                      stroke={c.stopped ? '#B91C1C' : '#CBD5E1'}
+                      strokeWidth={c.stopped ? 2 : 1.2}
+                    />
+                    <text x={x + 12} y="34" fontSize="11.5" fontWeight="700" fill={c.stopped ? '#B91C1C' : '#0F172A'}>
+                      {c.name}
+                    </text>
+                    {c.stopped ? (
+                      <text x={x + 101} y="72" textAnchor="middle" fontSize="11" fontWeight="700" fill="#B91C1C">
+                        Stop-the-World 暂停!
+                      </text>
+                    ) : c.parts.length === 0 ? (
+                      <text x={x + 101} y="72" textAnchor="middle" fontSize="10.5" fill="#94A3B8">
+                        {rebalancePhase === 0 ? '未加入' : '等待回收 P2/P5'}
+                      </text>
+                    ) : (
+                      c.parts.map((p, pi) => (
+                        <g key={p}>
+                          <rect x={x + 14 + pi * 58} y="54" width="48" height="30" rx="5" fill={p === 'P2' || p === 'P5' ? '#FEF3C7' : '#DBEAFE'} stroke={p === 'P2' || p === 'P5' ? '#B45309' : '#1D4ED8'} />
+                          <text x={x + 38 + pi * 58} y="73" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="#0F172A">{p}</text>
+                        </g>
+                      ))
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E6EC] space-y-1">
+              <div className="font-bold text-[#0F172A]">Kafka 存储模型</div>
+              <p className="text-[#475569] leading-relaxed">
+                每个 Partition 独立拥有日志段文件（`.log` + `.index`），Topic/分区数飙升到数万后磁盘容易从顺序写退化为随机写。
+              </p>
+            </div>
+            <div className="p-4 rounded-lg bg-[#F0FDFA] border border-[#99F6E4] space-y-1">
+              <div className="font-bold text-[#0F766E]">RocketMQ 存储模型（为何扛住海量 Topic）</div>
+              <p className="text-[#334155] leading-relaxed">
+                <strong>所有 Topic 共用一个 CommitLog 严格顺序追加写</strong>，再异步分发轻量的定长 `ConsumeQueue`（20B/条）索引，轻松支撑万级 Topic。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <FollowUpPanel
+        items={[
+          {
+            q: 'Kafka 为什么频繁触发 Rebalance，线上怎么根治？',
+            intent: '考察消费端稳定性调优',
+            answer:
+              '常见原因：单批消息处理超时（超过 max.poll.interval.ms）或 GC STW 漏发心跳。根治三招：① 调小 max.poll.records（如 500→100）并做异步批量；② 开启 CooperativeStickyAssignor 避免全组停摆；③ 设置 group.instance.id 静态成员，容器重启不立即踢出触发震荡。',
+          },
+          {
+            q: 'RocketMQ 4.x/5.x 怎么实现精准任意延迟消息？',
+            intent: '考察 MQ 底层索引与时间轮',
+            answer:
+              '4.x 只支持 18 个固定延迟等级（内部建 18 个系统 Topic + 定时任务搬运）；5.x 引入基于 RocksDB / 时间轮的任意秒级定时消息引擎（TimerWheel），无需再写死固定档位。',
+          },
+        ]}
+      />
     </div>
   );
 }

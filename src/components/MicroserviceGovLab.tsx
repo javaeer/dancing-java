@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Play, Plus, RotateCcw, ShieldAlert } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 type NacosMode = 'ap' | 'cp';
 
@@ -25,6 +26,8 @@ export function MicroserviceGovLab() {
   const [lastResult, setLastResult] = useState<string>('就绪：点击发送请求观察 LeapArray 滑动窗口计数与限流拒绝。');
   const [rejectedCount, setRejectedCount] = useState(0);
   const [passedCount, setPassedCount] = useState(4);
+  const [cbState, setCbState] = useState<'CLOSED' | 'OPEN' | 'HALF_OPEN'>('CLOSED');
+  const [cbNote, setCbNote] = useState('熔断器闭合：正常放行请求，持续统计慢调用比例与异常率。');
 
   const windowTotal = buckets.reduce((acc, b) => acc + b.count, 0);
 
@@ -293,6 +296,97 @@ export function MicroserviceGovLab() {
           </div>
         </div>
       </section>
+
+      {/* Lab 3: Circuit Breaker State Machine */}
+      <section className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
+        <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 03 · 熔断器三态切换仿真（Sentinel / Resilience4j）</div>
+            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">当前状态：<span className="font-mono">{cbState}</span></h2>
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setCbState('OPEN');
+                setCbNote('窗口内异常率 ≥ 50% 或慢调用比例超标 → 熔断器跳闸 OPEN，所有请求立即走降级 fallback！');
+              }}
+              className="px-3 py-1.5 rounded border border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C] font-semibold cursor-pointer"
+            >
+              异常率飙高 → 跳闸 OPEN
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCbState('HALF_OPEN');
+                setCbNote('熔断冷却窗口结束 → 进入 HALF_OPEN 半开状态，只放行 1 个探活请求试探下游是否恢复。');
+              }}
+              className="px-3 py-1.5 rounded border border-[#B45309] bg-[#FFFBEB] text-[#B45309] font-semibold cursor-pointer"
+            >
+              冷却期到 → HALF_OPEN 探活
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCbState('CLOSED');
+                setCbNote('探活请求成功 → 恢复 CLOSED 全量放行（若探活仍失败会立即弹回 OPEN）。');
+              }}
+              className="px-3 py-1.5 rounded border border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] font-semibold cursor-pointer"
+            >
+              探活成功 → 恢复 CLOSED
+            </button>
+          </div>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div className="overflow-x-auto subtle-scroll">
+            <svg viewBox="0 0 640 110" className="w-full min-w-[460px] mx-auto block" role="img" aria-label="熔断器三态机示意图">
+              <defs>
+                <marker id="cbArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+                </marker>
+              </defs>
+              {[
+                { id: 'CLOSED', x: 30, label: 'CLOSED', sub: '正常放行', activeBg: '#F0FDFA', activeStroke: '#0F766E' },
+                { id: 'OPEN', x: 245, label: 'OPEN', sub: '快速失败/降级', activeBg: '#FEF2F2', activeStroke: '#B91C1C' },
+                { id: 'HALF_OPEN', x: 460, label: 'HALF_OPEN', sub: '单请求探活', activeBg: '#FFFBEB', activeStroke: '#B45309' },
+              ].map((n) => {
+                const active = cbState === n.id;
+                return (
+                  <g key={n.id}>
+                    <rect x={n.x} y="24" width="150" height="58" rx="10" fill={active ? n.activeBg : '#FFFFFF'} stroke={active ? n.activeStroke : '#CBD5E1'} strokeWidth={active ? 2.5 : 1.2} />
+                    <text x={n.x + 75} y="49" textAnchor="middle" fontSize="12" fontFamily="monospace" fontWeight="700" fill={active ? n.activeStroke : '#0F172A'}>{n.label}</text>
+                    <text x={n.x + 75} y="68" textAnchor="middle" fontSize="10.5" fill="#475569">{n.sub}</text>
+                  </g>
+                );
+              })}
+              <line x1="180" y1="53" x2="241" y2="53" stroke="#475569" strokeWidth="1.6" markerEnd="url(#cbArr)" />
+              <line x1="395" y1="53" x2="456" y2="53" stroke="#475569" strokeWidth="1.6" markerEnd="url(#cbArr)" />
+              <path d="M 535 82 Q 320 112 105 84" fill="none" stroke="#0F766E" strokeWidth="1.5" strokeDasharray="4 3" markerEnd="url(#cbArr)" />
+            </svg>
+          </div>
+          <div className="p-3.5 rounded-md bg-[#F8FAFC] border border-[#E2E6EC] text-xs text-[#334155]">
+            {cbNote}
+          </div>
+        </div>
+      </section>
+
+      <FollowUpPanel
+        items={[
+          {
+            q: 'Nacos 客户端本地缓存有什么用？Nacos 集群全挂了业务还能发请求吗？',
+            intent: '考察注册中心容灾设计',
+            answer:
+              '可以。Nacos 客户端默认把订阅的服务实例列表缓存在本地内存与磁盘快照文件里。即使 Nacos Server 全部宕机，存量服务之间依然可以按最后一次快照正常发起 RPC，只是无法感知新增/下线节点。',
+          },
+          {
+            q: 'Sentinel 集群流控和单机限流有什么区别？',
+            intent: '考察网关与分布式限流',
+            answer:
+              '单机限流在实例扩缩容不均匀时容易出现“某节点被限流、整体未满”；集群流控由独立的 Token Server 集中发配额（或 Redis Lua 滑窗），精准约束全局总 QPS，同时需配置降级为单机阈值防止 Token Server 单点故障。',
+          },
+        ]}
+      />
     </div>
   );
 }

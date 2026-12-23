@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { FollowUpPanel } from './lab/LabKit';
 
 type GcMode = 'normal' | 'bug' | 'satb' | 'incremental';
 
@@ -29,6 +30,7 @@ const GC_MODES: Array<{ id: GcMode; label: string; desc: string }> = [
 export function JvmGcTriColorLab() {
   const [mode, setMode] = useState<GcMode>('bug');
   const [step, setStep] = useState(3);
+  const [heapGb, setHeapGb] = useState(32);
 
   const nodeColor = (node: 'A' | 'B' | 'C'): 'white' | 'gray' | 'black' => {
     if (step === 0) return 'white';
@@ -307,6 +309,59 @@ export function JvmGcTriColorLab() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {/* Interactive Heap Size vs STW Pause Estimator */}
+        <div className="mt-8 bg-white border border-[#E2E6EC] rounded-lg p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 03 · 堆大小扩展下的停顿曲线估算（示意对比）</div>
+              <h3 className="text-base font-bold text-[#0F172A] mt-0.5">为什么大内存（≥32GB）微服务越来越多转向 Generational ZGC？</h3>
+            </div>
+            <label className="flex items-center gap-3 bg-[#F8FAFC] border border-[#E2E6EC] rounded-lg px-3 py-2 text-xs">
+              <span className="font-semibold text-[#0F172A]">JVM 堆内存</span>
+              <input type="range" min={4} max={256} step={4} value={heapGb} onChange={(e) => setHeapGb(Number(e.target.value))} className="w-28 accent-[#1D4ED8]" />
+              <span className="font-mono font-bold text-[#1D4ED8] w-14 text-right">{heapGb} GB</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            {[
+              { name: 'Parallel GC', ms: Math.round(18 + heapGb * 4.5), color: '#B91C1C', note: '吞吐最高但 STW 随堆线性暴涨' },
+              { name: 'G1 GC', ms: Math.round(12 + Math.sqrt(heapGb) * 14), color: '#1D4ED8', note: 'Region 局部回收，大堆 Mixed GC 仍抖动' },
+              { name: 'ZGC (分代)', ms: +(0.35 + Math.log2(heapGb) * 0.04).toFixed(2), color: '#0F766E', note: '染色指针 + 读屏障自愈，亚毫秒级停顿' },
+            ].map((gc) => (
+              <div key={gc.name} className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E6EC] space-y-2">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-bold text-[#0F172A]">{gc.name}</span>
+                  <span className="font-mono text-lg font-bold" style={{ color: gc.color }}>~{gc.ms} ms</span>
+                </div>
+                <div className="h-2 rounded-full bg-[#E2E6EC] overflow-hidden">
+                  <div className="h-full rounded-full transition-all duration-300" style={{ width: `${Math.min(100, Math.max(2, (gc.ms / 1200) * 100))}%`, backgroundColor: gc.color }} />
+                </div>
+                <div className="text-[11px] text-[#64748B]">{gc.note}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-8">
+          <FollowUpPanel
+            items={[
+              {
+                q: 'ZGC 为什么能做到 STW < 1ms 且与堆大小几乎无关？',
+                intent: '考察现代 JVM 收集器机制',
+                answer:
+                  '依靠两大黑科技：① 染色指针（Colored Pointers），把标记/重定位元数据直接放进 64 位指针高位，无需扫描整个对象头；② 读屏障（Load Barrier），并发移动对象期间业务线程读取旧引用时自动查转发表修正指针（自愈），因此不需要长时间 STW 等待全部移动完毕。',
+              },
+              {
+                q: 'G1 的 Remembered Set（RSet）有什么作用？代价是什么？',
+                intent: '考察跨 Region 引用排查',
+                answer:
+                  '避免年轻代 GC 时扫描整个老年代。每个 Region 维护一个 RSet 记录“哪些老年代 Region 引用了我”，代价是额外占用约 5%–15% 堆外/堆内存与写屏障维护 CPU 开销。',
+              },
+            ]}
+          />
         </div>
       </section>
     </div>

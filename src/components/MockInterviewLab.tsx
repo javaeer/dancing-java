@@ -359,6 +359,71 @@ const QUIZ_BANK: QuizQuestion[] = [
     explanation: 'Prompt 注入可能诱导模型传入他人 userId，必须由服务端鉴权上下文强制约束租户/用户归属。',
     targetTopic: 'mcp',
   },
+  // v6 - v8 New Production & Flagship Questions (8)
+  {
+    id: 'q-mq-rebalance', domain: 'distributed',
+    question: 'Kafka 新消费者加入时，为什么推荐使用 CooperativeStickyAssignor 而不是默认的 Eager 模式？',
+    options: ['可以绕过分区数量限制', 'Eager 会触发全组 Stop-the-World 撤销所有分区导致毛刺，Cooperative 仅渐进收回需迁移的少量分区', '消息不再需要 ACK', '自动开启跨机房复制'],
+    correctIdx: 1,
+    explanation: '配合静态成员 group.instance.id 可彻底消除发布重启期引发的消费组重平衡风暴。',
+    targetTopic: 'mq',
+  },
+  {
+    id: 'q-zgc-gen', domain: 'core',
+    question: 'JDK 21 分代 ZGC（Generational ZGC）在大堆（64GB+）场景下，STW 停顿时间目标大约是多少？',
+    options: ['50~200 ms', '通常控制在亚毫秒级（< 1 ms），且不随堆大小线性增长', '与堆大小成正比', '每次 Full GC 停顿 2 秒'],
+    correctIdx: 1,
+    explanation: 'ZGC 基于染色指针与读屏障并发转移对象，分代后大幅降低分配速率高时的 CPU 开销并保持亚毫秒停顿。',
+    targetTopic: 'jvm',
+  },
+  {
+    id: 'q-tcc-anomaly', domain: 'distributed',
+    question: '分布式事务 TCC 模式下，「Try 请求因网络超时未达，而 Cancel 请求先到达」属于哪种经典异常？',
+    options: ['脏读', '空回滚（需记录分支事务日志表防止后续 Try 到达时引发悬挂！）', '幻读', '脑裂'],
+    correctIdx: 1,
+    explanation: 'Cancel 发现没有 Try 记录时插入「已回滚标记」并直接返回成功；迟到的 Try 看到该标记即拒绝执行（防悬挂）。',
+    targetTopic: 'disttx',
+  },
+  {
+    id: 'q-sql-explain', domain: 'middleware',
+    question: 'MySQL 中 user_phone 字段是 VARCHAR(20) 且有索引，执行 `WHERE user_phone = 13800138000` 会导致？',
+    options: ['走最优 const 索引', '触发字符串→数字隐式类型转换，等价于给索引列套函数，退化为全表扫描（type=ALL）', '自动开启索引下推', '报错语法不合法'],
+    correctIdx: 1,
+    explanation: 'MySQL 会把每一行的字符串转成浮点数比较，无法复用 B+ 树字符串有序性，务必给数字加单引号。',
+    targetTopic: 'sqlplan',
+  },
+  {
+    id: 'q-ghost-ddl', domain: 'middleware',
+    question: '相比 pt-osc，GitHub 开源的 gh-ost 在亿级大表 Online DDL 时最大的架构优势是？',
+    options: ['直接锁定原表加速拷贝', '无需在原表创建任何 Trigger 触发器，而是伪装成从库解析 ROW Binlog 同步增量并支持动态暂停', '不需要额外磁盘空间', '自动跳过 MDL 元数据锁'],
+    correctIdx: 1,
+    explanation: '去掉触发器彻底消除了高并发写入放大，但 Cut-over 切表瞬间仍需短时获取 MDL 锁（务必监控长事务）。',
+    targetTopic: 'zerodowntime',
+  },
+  {
+    id: 'q-pb-zigzag', domain: 'distributed',
+    question: 'Protobuf 中如果要高频传输大量小负数（如 -1、-2），应该选用哪种类型以节省字节？',
+    options: ['int32（直接补码 Varint）', 'sint32（先做 ZigZag 映射再 Varint 编码，仅占 1 字节）', 'fixed64', 'string'],
+    correctIdx: 1,
+    explanation: '普通 int32 编码负数时会把 64 位补码前导 1 全部编进 Varint，哪怕 -1 也要占满 10 字节！',
+    targetTopic: 'protobuf',
+  },
+  {
+    id: 'q-uuid-v7', domain: 'middleware',
+    question: '相比传统随机 UUIDv4，RFC 9562 新标准 UUIDv7 作为 MySQL/PostgreSQL 主键的核心优势是？',
+    options: ['长度只有 16 位', '高 48 位是毫秒级单调时间戳，回归 B+ 树顺序追加写，大幅减少页分裂与缓冲池碎片', '完全不需要磁盘索引', '前端 Number 类型可直接无损存储'],
+    correctIdx: 1,
+    explanation: 'UUIDv7 兼顾分布式免协调生成与数据库存储局部性，是现代系统替代 UUIDv4 的首选。',
+    targetTopic: 'distid',
+  },
+  {
+    id: 'q-ai-eval', domain: 'cloud',
+    question: '多租户 AI 网关上线「语义缓存（Redis Vector Cache）」时，最必须防范的安全事故是？',
+    options: ['缓存命中太快', '未按 tenantId + userRole 做硬隔离过滤，导致不同租户相似提问串答泄密', 'Embedding 维度过高', 'JSON 无法序列化'],
+    correctIdx: 1,
+    explanation: '跨租户共享语义缓存会导致严重的隐私与账单数据泄露，必须把租户与权限标签作为前置硬过滤条件。',
+    targetTopic: 'aigateway',
+  },
 ];
 
 interface MockInterviewLabProps {
@@ -392,7 +457,7 @@ export function MockInterviewLab({
   return (
     <div id="quiz-top" className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
       <LabHero
-        eyebrow="v5 闭环升级 · 42 道高频题库 + 口述自检模式"
+        eyebrow={`v8 闭环升级 · ${QUIZ_BANK.length} 道高频题库 + 口述自检模式`}
         title="高频面试连环自测与持久化错题本"
         description={
           <>

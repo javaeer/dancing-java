@@ -67,18 +67,18 @@ const JVM_VERSION_METRICS = [
 const JD_DOMAIN_GAPS: JdDomainGap[] = [
   {
     id: 'mysql-tx',
-    domain: 'MySQL 内核、MVCC、2PC 与分片',
+    domain: 'MySQL 内核、EXPLAIN、Online DDL 与分片',
     tier: '核心必考',
     jdRange: '超高频（国内抽样 90%+）',
     jdScore: 95,
-    coverageScore: 94,
-    depthScore: 90,
-    modules: 4,
+    coverageScore: 98,
+    depthScore: 95,
+    modules: 7,
     status: 'strong',
-    honestNote: 'B+ 树、MVCC/间隙锁、Redo/Binlog 崩点恢复 2PC、冷热 LRU、基因法与 Snowflake 均已具备可互动实验。',
+    honestNote: 'v7 补齐 EXPLAIN 慢 SQL 重写/ICP、gh-ost Online DDL、Expand-Contract 零停机回滚边界及 Leaf/UUIDv7 分布式 ID。',
     roles: ['all', 'mid', 'senior'],
-    targetTopic: 'mysqlengine',
-    targetAnchor: 'mysql-2pc',
+    targetTopic: 'sqlplan',
+    targetAnchor: 'explain-sandbox',
   },
   {
     id: 'postgres',
@@ -217,18 +217,33 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
   },
   {
     id: 'ai-eng',
-    domain: 'AI 工程化（RAG / MCP / Agent 工作流）',
+    domain: 'AI 工程化（RAG / MCP / Gateway & 离线评测）',
     tier: '2025–2026 新核心',
     jdRange: '增速最快（溢价核心项）',
-    jdScore: 80,
-    coverageScore: 86,
-    depthScore: 84,
+    jdScore: 84,
+    coverageScore: 92,
+    depthScore: 90,
+    modules: 3,
+    status: 'strong',
+    honestNote: 'v6–v7 补齐 BM25+向量 RRF 融合、AI Gateway 语义缓存多租户隔离、429 降级路由与 Recall@5 / Faithfulness 离线评测。',
+    roles: ['all', 'ai', 'senior'],
+    targetTopic: 'aigateway',
+    targetAnchor: 'aigw-router',
+  },
+  {
+    id: 'rpc-sre',
+    domain: 'Protobuf/RPC 协议与线上事故排障剧本',
+    tier: '中高级分水岭',
+    jdRange: '高频（内部 RPC 与值班指挥）',
+    jdScore: 84,
+    coverageScore: 92,
+    depthScore: 90,
     modules: 2,
     status: 'strong',
-    honestNote: 'v5 升级 MCP Agent Plan → Guard → Tool → Retry/Cancel 闭环 SVG 与 Token 预算监控；离线评测集与红队护栏需结合真实业务建设。',
-    roles: ['all', 'ai', 'senior'],
-    targetTopic: 'mcp',
-    targetAnchor: 'mcp-flow',
+    honestNote: 'v7–v8 新增真实字节级 Protobuf Tag/Varint/ZigZag 编码器、Schema 兼容矩阵与 3 场多阶段线上 P1/P2 排障剧本。',
+    roles: ['all', 'senior'],
+    targetTopic: 'playbook',
+    targetAnchor: 'pb-scenarios',
   },
 ];
 
@@ -295,7 +310,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
       {/* Hero */}
       <section className="max-w-4xl">
         <div className="text-xs font-mono font-medium text-[#64748B] mb-2">
-          v5 诚实市场审计 · 区分「覆盖了名词」与「真正有深度」
+          v8 诚实市场审计 · 区分「覆盖了名词」与「真正有深度」
         </div>
         <h1 className="text-[clamp(1.65rem,3.4vw,2.85rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
           用 2025–2026 真实招聘标尺重新审计 Dancing Java
