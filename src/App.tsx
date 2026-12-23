@@ -20,6 +20,11 @@ import {
 } from './data/topics';
 import { loadProgress, saveProgress, type LearningProgress } from './lib/progress';
 import {
+  buildTopicPath,
+  buildTopicSeo,
+  normalizeBasePath,
+} from './lib/seo';
+import {
   buildPutTrace,
   cloneMapState,
   createEmptyMap,
@@ -97,15 +102,98 @@ const InterviewRoadmap = lazy(() => import('./components/InterviewRoadmap').then
 const JdInsightsLab = lazy(() => import('./components/JdInsightsLab').then((m) => ({ default: m.JdInsightsLab })));
 const MockInterviewLab = lazy(() => import('./components/MockInterviewLab').then((m) => ({ default: m.MockInterviewLab })));
 
-function parseHashRoute(): { topic: TopicId; anchor?: string } {
+const APP_BASE_PATH = normalizeBasePath(import.meta.env.BASE_URL);
+
+interface ParsedRoute {
+  topic: TopicId;
+  anchor?: string;
+  shouldReplaceUrl?: boolean;
+}
+
+function parseRouteFromLocation(): ParsedRoute {
   if (typeof window === 'undefined') return { topic: 'home' };
-  const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  if (!raw) return { topic: 'home' };
-  const [topicPart, anchorPart] = raw.split('/');
-  if (isValidTopicId(topicPart)) {
-    return { topic: topicPart, anchor: anchorPart || undefined };
+
+  const params = new URLSearchParams(window.location.search);
+  const redirectedTopic = params.get('p')?.trim();
+  const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+
+  // 1) Handle GitHub Pages 404.html fallback redirect (?p=hashmap#anchor)
+  if (redirectedTopic && isValidTopicId(redirectedTopic)) {
+    return {
+      topic: redirectedTopic,
+      anchor: rawHash || undefined,
+      shouldReplaceUrl: true,
+    };
   }
-  return { topic: 'home' };
+
+  // 2) Handle legacy hash deep links (#hashmap or #raft/raft-sim)
+  if (rawHash) {
+    const [topicPart, anchorPart] = rawHash.split('/');
+    if (isValidTopicId(topicPart)) {
+      return {
+        topic: topicPart,
+        anchor: anchorPart || undefined,
+        shouldReplaceUrl: true,
+      };
+    }
+  }
+
+  // 3) Clean pathname route (/hashmap/ or /dancing-java/hashmap/)
+  const pathname = window.location.pathname || '/';
+  let relative = pathname;
+  if (APP_BASE_PATH !== '/' && pathname.startsWith(APP_BASE_PATH)) {
+    relative = pathname.slice(APP_BASE_PATH.length);
+  } else if (APP_BASE_PATH !== '/' && pathname === APP_BASE_PATH.slice(0, -1)) {
+    relative = '';
+  } else if (pathname.startsWith('/')) {
+    relative = pathname.slice(1);
+  }
+
+  const firstSegment = relative.split('/').filter(Boolean)[0] ?? '';
+  if (firstSegment && isValidTopicId(firstSegment)) {
+    return {
+      topic: firstSegment,
+      anchor: rawHash || undefined,
+    };
+  }
+
+  return { topic: 'home', anchor: rawHash || undefined };
+}
+
+function setMetaContent(selector: string, content: string) {
+  const el = document.head.querySelector(selector);
+  if (el) {
+    el.setAttribute('content', content);
+  }
+}
+
+function syncDocumentSeo(topicId: TopicId) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const baseNoSlash = APP_BASE_PATH === '/' ? '' : APP_BASE_PATH.slice(0, -1);
+  const siteUrl = `${window.location.origin}${baseNoSlash}`;
+  const seo = buildTopicSeo(topicId, siteUrl);
+
+  document.title = seo.title;
+  setMetaContent('meta[name="description"]', seo.description);
+  setMetaContent('meta[property="og:type"]', seo.ogType);
+  setMetaContent('meta[property="og:title"]', seo.title);
+  setMetaContent('meta[property="og:description"]', seo.description);
+  setMetaContent('meta[property="og:url"]', seo.canonicalUrl);
+  setMetaContent('meta[property="og:image"]', seo.imageUrl);
+  setMetaContent('meta[property="og:image:alt"]', seo.imageAlt);
+  setMetaContent('meta[name="twitter:title"]', seo.title);
+  setMetaContent('meta[name="twitter:description"]', seo.description);
+  setMetaContent('meta[name="twitter:image"]', seo.imageUrl);
+
+  const canonical = document.head.querySelector('link[rel="canonical"]');
+  if (canonical) {
+    canonical.setAttribute('href', seo.canonicalUrl);
+  }
+
+  const jsonLdScript = document.getElementById('dj-jsonld');
+  if (jsonLdScript) {
+    jsonLdScript.textContent = JSON.stringify(seo.jsonLd);
+  }
 }
 
 function scrollToAnchorWithRetry(anchor: string, behavior: ScrollBehavior = 'smooth', retries = 18) {
@@ -128,7 +216,7 @@ function LabLoadingFallback() {
 }
 
 export default function App() {
-  const [activeTopic, setActiveTopic] = useState<TopicId>(() => parseHashRoute().topic);
+  const [activeTopic, setActiveTopic] = useState<TopicId>(() => parseRouteFromLocation().topic);
   const [searchOpen, setSearchOpen] = useState(false);
   const [progress, setProgress] = useState<LearningProgress>(() => loadProgress());
 
@@ -148,24 +236,41 @@ export default function App() {
     saveProgress(progress);
   }, [progress]);
 
-  // Listen for browser back/forward hash navigation
+  // Sync document SEO metadata (title, OG, Twitter, canonical, JSON-LD) on route change
   useEffect(() => {
-    const onHashChange = () => {
-      const { topic, anchor } = parseHashRoute();
+    syncDocumentSeo(activeTopic);
+  }, [activeTopic]);
+
+  // Listen for browser back/forward navigation and legacy hash deep links
+  useEffect(() => {
+    const syncRoute = () => {
+      const { topic, anchor, shouldReplaceUrl } = parseRouteFromLocation();
       setActiveTopic(topic);
+      if (shouldReplaceUrl) {
+        const cleanUrl = `${buildTopicPath(topic, APP_BASE_PATH)}${anchor ? `#${anchor}` : ''}`;
+        window.history.replaceState(null, '', cleanUrl);
+      }
       if (anchor) {
         scrollToAnchorWithRetry(anchor, 'smooth');
       } else {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
   }, []);
 
-  // Scroll to initial anchor if page loaded with a deep link like #raft/raft-sim
+  // Normalize initial legacy hash / 404 fallback URL and scroll to initial anchor
   useEffect(() => {
-    const initial = parseHashRoute();
+    const initial = parseRouteFromLocation();
+    if (initial.shouldReplaceUrl) {
+      const cleanUrl = `${buildTopicPath(initial.topic, APP_BASE_PATH)}${initial.anchor ? `#${initial.anchor}` : ''}`;
+      window.history.replaceState(null, '', cleanUrl);
+    }
     if (initial.anchor) {
       scrollToAnchorWithRetry(initial.anchor, 'auto');
     }
@@ -185,9 +290,10 @@ export default function App() {
 
   const navigateTopic = useCallback((topic: TopicId, anchor?: string) => {
     setActiveTopic(topic);
-    const nextHash = anchor ? `#${topic}/${anchor}` : `#${topic}`;
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
+    const nextUrl = `${buildTopicPath(topic, APP_BASE_PATH)}${anchor ? `#${anchor}` : ''}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (currentUrl !== nextUrl) {
+      window.history.pushState(null, '', nextUrl);
     }
     if (TOPIC_MAP[topic]?.domain !== 'overview') {
       setProgress((prev) =>
