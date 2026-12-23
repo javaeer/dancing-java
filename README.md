@@ -1,6 +1,6 @@
-# HashMap 原理图解
+# Dancing Java · Java 集合与并发原理图解
 
-基于 **JDK 8 `java.util.HashMap`** 规范构建的交互式动画与可视化教学应用，通过分步动画、位级二进制矩阵与实时对比实验，深入拆解 HashMap 的底层数据结构、扰动函数、2 倍扩容机制，以及「容量必须为 2 的幂」背后的数学原因。
+基于 **JDK 8** 规范构建的交互式动画与可视化教学平台。已完成 **Java Map 三部曲** 全部三大交互专题：**`HashMap`**、**`ConcurrentHashMap`** 与 **`LinkedHashMap & LRU`**，通过分步动画、位级二进制矩阵、锁粒度对比与实时缓存模拟，系统化拆解核心底层原理。
 
 > 仓库地址：[javaeer/dancing-java](https://github.com/javaeer/dancing-java)
 
@@ -52,6 +52,21 @@
 
 ---
 
+## 专题二：`ConcurrentHashMap` 并发机制图解
+- **为什么 `HashMap` 并发不安全**：分步动画复现 JDK 7 头插法并发扩容形成 `A ⇄ B` 环形链表死循环，以及 JDK 8 并发 `put` 写同一空桶导致的覆盖丢数据。
+- **并发锁粒度演进对比**：交互式切换 **Hashtable 整表锁** / **JDK 7 分段锁 `Segment`** / **JDK 8 桶头 `CAS + synchronized`**，对比写入不同桶、冲突写入同一桶与空桶 CAS 快路径下的锁波及范围与并发度。
+- **多线程协同扩容（`helpTransfer`）**：分步动画演示按步长（`stride`）认领迁移区间、写入 `ForwardingNode (hash = -1)` 实现读操作无锁转发与写操作协同迁移；并阐明 **禁止 `null` 键/值** 与 **`baseCount + CounterCell[]` 分段计数** 原理。
+- **JDK 8 源码对照**：`putVal()` CAS + `synchronized`、`get()` 无锁 `volatile` 读、`addCount()` 分段求和。
+
+---
+
+## 专题三：`LinkedHashMap` 与 LRU 缓存
+- **双层结构联动视图**：同时展示物理层（底层 `HashMap` 哈希桶 `table[0..7]`）与逻辑层（`head ⇄ ... ⇄ tail` 双向链表）。
+- **实时 `LRU` 缓存模拟器**：自由切换 `accessOrder = true`（访问顺序 / LRU）与 `false`（插入顺序 / FIFO），点击任意节点触发 `get(key)` 观看 `afterNodeAccess()` 移至 `tail`，配置容量上限（`3 / 4 / 5`）体验 `removeEldestEntry()` 自动淘汰 `head`，并实时统计命中数、淘汰数与命中率。
+- **Map 三部曲横向选型表**：一表对比 `HashMap`、`LinkedHashMap`、`ConcurrentHashMap` 与 `TreeMap`。
+
+---
+
 ## 核心参数与机制速查（JDK 8）
 
 | 参数 / 机制 | 默认值 / 公式 | 作用说明 |
@@ -97,10 +112,21 @@
         ├── HashMapStage.tsx          # 第 01 章：底层结构沙盒、写入动画与红黑树示例
         ├── PerturbationLab.tsx       # 第 02 章：32 位扰动函数矩阵实验
         ├── ResizeAnimator.tsx        # 第 03 章：2 倍扩容高低位拆分动画与 JDK 7/8 对比
-        ├── PowerOfTwoProof.tsx       # 第 04 章：2 的幂次 4 项交互式数学验证
-        ├── EqualityContractLab.tsx   # 第 05 章：==、equals 与 hashCode 内存及 HashMap 事故动画
-        └── SourceReference.tsx       # 附录：JDK 8 核心源码对照面板
+        ├── PowerOfTwoProof.tsx       # 专题一 / 第 04 章：2 的幂次 4 项交互式数学验证
+        ├── EqualityContractLab.tsx   # 专题一 / 第 05 章：==、equals 与 hashCode 内存及 HashMap 事故动画
+        ├── SourceReference.tsx       # 专题一 / 附录：JDK 8 HashMap 核心源码对照面板
+        ├── ConcurrentHashMapLab.tsx  # 专题二：并发事故、锁粒度演进、协同扩容与 CHM 源码对照
+        └── LinkedHashMapLab.tsx      # 专题三：双层结构、LRU 缓存模拟与 Map 横向选型表
 ```
+
+---
+
+## 扩展规划（Roadmap）
+
+- [x] **Java Map 三部曲**：`HashMap`、`ConcurrentHashMap`、`LinkedHashMap & LRU`
+- [ ] **`TreeMap` 红黑树专题**：左旋、右旋、变色与自平衡插入动画
+- [ ] **Java List 与写时复制**：`ArrayList` 1.5 倍扩容 vs `CopyOnWriteArrayList`
+- [ ] **Java 并发基石**：`AQS` 同步队列与 `ReentrantLock` / `ThreadPoolExecutor` 状态机
 
 ---
 

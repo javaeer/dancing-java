@@ -4,13 +4,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Header } from './components/Header';
+import { Header, type TopicId } from './components/Header';
 import { HashMapStage } from './components/HashMapStage';
 import { PerturbationLab } from './components/PerturbationLab';
 import { ResizeAnimator } from './components/ResizeAnimator';
 import { PowerOfTwoProof } from './components/PowerOfTwoProof';
 import { EqualityContractLab } from './components/EqualityContractLab';
 import { SourceReference } from './components/SourceReference';
+import { ConcurrentHashMapLab } from './components/ConcurrentHashMapLab';
+import { LinkedHashMapLab } from './components/LinkedHashMapLab';
 import {
   buildPutTrace,
   cloneMapState,
@@ -22,7 +24,26 @@ import {
   type PutStep,
 } from './lib/hashmapSim';
 
+const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
+  {
+    id: 'hashmap',
+    label: 'HashMap',
+    subtitle: '结构 · 扰动 · 扩容 · 2 的幂 · 判等契约',
+  },
+  {
+    id: 'concurrent',
+    label: 'ConcurrentHashMap',
+    subtitle: '并发事故 · CAS + sync · 协同扩容',
+  },
+  {
+    id: 'linked',
+    label: 'LinkedHashMap & LRU',
+    subtitle: '双层链表 · 访问顺序 · 缓存淘汰',
+  },
+];
+
 export default function App() {
+  const [activeTopic, setActiveTopic] = useState<TopicId>('hashmap');
   const [mapState, setMapState] = useState<HashMapState>(() => createStarterMap());
   const [activeTrace, setActiveTrace] = useState<PutStep[] | null>(null);
   const [traceIndex, setTraceIndex] = useState(0);
@@ -75,11 +96,12 @@ export default function App() {
   }, [mapState, startPutAnimation]);
 
   const handleTriggerResize = useCallback(() => {
-    let base = pendingFinalRef.current ? cloneMapState(pendingFinalRef.current) : cloneMapState(mapState);
+    let base = pendingFinalRef.current
+      ? cloneMapState(pendingFinalRef.current)
+      : cloneMapState(mapState);
     const existingKeys = new Set<string>();
     base.buckets.forEach((b) => b.nodes.forEach((n) => existingKeys.add(n.key)));
 
-    // Keep inserting silently until exactly 1 more insert triggers resize!
     let guard = 0;
     while (base.size < base.threshold && guard < 32) {
       const candidate = `e${seqRef.current++}`;
@@ -117,21 +139,17 @@ export default function App() {
     }
   }, []);
 
-  const handleChangeLoadFactor = useCallback(
-    (lf: number) => {
-      setIsPlaying(false);
-      setActiveTrace(null);
-      pendingFinalRef.current = null;
-      setMapState((prev) => ({
-        ...prev,
-        loadFactor: lf,
-        threshold: Math.floor(prev.capacity * lf),
-      }));
-    },
-    []
-  );
+  const handleChangeLoadFactor = useCallback((lf: number) => {
+    setIsPlaying(false);
+    setActiveTrace(null);
+    pendingFinalRef.current = null;
+    setMapState((prev) => ({
+      ...prev,
+      loadFactor: lf,
+      threshold: Math.floor(prev.capacity * lf),
+    }));
+  }, []);
 
-  // Auto-advance animation timer
   useEffect(() => {
     if (!isPlaying || !activeTrace) return;
     const timer = window.setInterval(() => {
@@ -195,65 +213,121 @@ export default function App() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const handleSwitchTopic = (topic: TopicId) => {
+    setActiveTopic(topic);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleStartHeaderDemo = () => {
-    const el = document.getElementById('structure');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    handleTriggerCollision();
+    if (activeTopic === 'hashmap') {
+      const el = document.getElementById('structure');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      handleTriggerCollision();
+    } else if (activeTopic === 'concurrent') {
+      const el = document.getElementById('chm-race');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      const el = document.getElementById('lhm-structure');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-[#0F172A]">
-      <Header onStartDemo={handleStartHeaderDemo} />
+    <div id="top" className="min-h-screen bg-[#F7F8FA] text-[#0F172A]">
+      <Header activeTopic={activeTopic} onStartDemo={handleStartHeaderDemo} />
+
+      {/* Clean Topic Switcher Strip inside workspace (keeps top header strictly 3-zone) */}
+      <div className="bg-white border-b border-[#E2E6EC]">
+        <div className="max-w-[1320px] mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+          <div
+            role="tablist"
+            aria-label="Java Map 专题切换"
+            className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-md overflow-x-auto subtle-scroll"
+          >
+            {TOPICS.map((topic) => (
+              <button
+                key={topic.id}
+                role="tab"
+                type="button"
+                aria-selected={activeTopic === topic.id}
+                onClick={() => handleSwitchTopic(topic.id)}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded cursor-pointer whitespace-nowrap transition-all ${
+                  activeTopic === topic.id
+                    ? 'bg-white text-[#1D4ED8] shadow-xs'
+                    : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                {topic.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="hidden sm:flex items-center gap-2 text-xs text-[#64748B]">
+            <span>当前专题</span>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#334155]">
+              {TOPICS.find((t) => t.id === activeTopic)?.subtitle}
+            </span>
+          </div>
+        </div>
+      </div>
 
       <main>
-        <HashMapStage
-          mapState={mapState}
-          activeTrace={activeTrace}
-          traceIndex={traceIndex}
-          isPlaying={isPlaying}
-          onPut={handlePut}
-          onTriggerCollision={handleTriggerCollision}
-          onTriggerResize={handleTriggerResize}
-          onReset={handleReset}
-          onChangeLoadFactor={handleChangeLoadFactor}
-          onStepPrev={handleStepPrev}
-          onStepNext={handleStepNext}
-          onTogglePlay={handleTogglePlay}
-          onSkipToEnd={handleSkipToEnd}
-          onSendToResize={handleSendToResize}
-          onSelectInspectKey={setInspectKey}
-        />
+        {activeTopic === 'hashmap' && (
+          <>
+            <HashMapStage
+              mapState={mapState}
+              activeTrace={activeTrace}
+              traceIndex={traceIndex}
+              isPlaying={isPlaying}
+              onPut={handlePut}
+              onTriggerCollision={handleTriggerCollision}
+              onTriggerResize={handleTriggerResize}
+              onReset={handleReset}
+              onChangeLoadFactor={handleChangeLoadFactor}
+              onStepPrev={handleStepPrev}
+              onStepNext={handleStepNext}
+              onTogglePlay={handleTogglePlay}
+              onSkipToEnd={handleSkipToEnd}
+              onSendToResize={handleSendToResize}
+              onSelectInspectKey={setInspectKey}
+            />
 
-        <PerturbationLab externalKey={inspectKey} />
+            <PerturbationLab externalKey={inspectKey} />
 
-        <ResizeAnimator sourceMap={resizeSource} />
+            <ResizeAnimator sourceMap={resizeSource} />
 
-        <PowerOfTwoProof />
+            <PowerOfTwoProof />
 
-        <EqualityContractLab />
+            <EqualityContractLab />
 
-        <SourceReference />
+            <SourceReference />
+          </>
+        )}
+
+        {activeTopic === 'concurrent' && <ConcurrentHashMapLab />}
+
+        {activeTopic === 'linked' && <LinkedHashMapLab />}
       </main>
 
       <footer className="border-t border-[#E2E6EC] bg-white">
         <div className="max-w-[1320px] mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-4 text-xs text-[#64748B]">
-          <span>HashMap 原理图解 · 基于 JDK 8 哈希表规范构建的交互式教学模型</span>
+          <span>Dancing Java · Java 核心集合与并发原理交互图解</span>
           <div className="flex items-center gap-5">
-            <a href="#structure" className="hover:text-[#0F172A] transition-colors">
-              底层结构
-            </a>
-            <a href="#perturbation" className="hover:text-[#0F172A] transition-colors">
-              扰动函数
-            </a>
-            <a href="#resize" className="hover:text-[#0F172A] transition-colors">
-              扩容机制
-            </a>
-            <a href="#power-of-two" className="hover:text-[#0F172A] transition-colors">
-              幂次论证
-            </a>
-            <a href="#equality" className="hover:text-[#0F172A] transition-colors">
-              判等契约
-            </a>
+            {TOPICS.map((topic) => (
+              <button
+                key={topic.id}
+                type="button"
+                onClick={() => handleSwitchTopic(topic.id)}
+                className={`cursor-pointer transition-colors ${
+                  activeTopic === topic.id
+                    ? 'text-[#1D4ED8] font-semibold'
+                    : 'hover:text-[#0F172A]'
+                }`}
+              >
+                {topic.label}
+              </button>
+            ))}
           </div>
         </div>
       </footer>

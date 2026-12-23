@@ -1,52 +1,60 @@
+export type TopicId = 'hashmap' | 'concurrent' | 'linked';
+
+interface NavLinkItem {
+  href: string;
+  label: string;
+}
+
+const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
+  hashmap: [
+    { href: '#structure', label: '底层结构' },
+    { href: '#perturbation', label: '扰动函数' },
+    { href: '#resize', label: '扩容机制' },
+    { href: '#power-of-two', label: '幂次论证' },
+    { href: '#equality', label: '判等契约' },
+  ],
+  concurrent: [
+    { href: '#chm-race', label: '并发事故' },
+    { href: '#chm-locks', label: '锁粒度演进' },
+    { href: '#chm-transfer', label: '协同扩容' },
+  ],
+  linked: [
+    { href: '#lhm-structure', label: '双重结构' },
+    { href: '#lhm-compare', label: '选型对比' },
+  ],
+};
+
 interface HeaderProps {
+  activeTopic: TopicId;
   onStartDemo: () => void;
 }
 
-export function Header({ onStartDemo }: HeaderProps) {
+export function Header({ activeTopic, onStartDemo }: HeaderProps) {
+  const links = TOPIC_NAV_LINKS[activeTopic];
+
   return (
     <header className="sticky top-0 z-40 bg-[#F7F8FA]/95 backdrop-blur-sm border-b border-[#E2E6EC]">
       <div className="max-w-[1320px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
         <a
-          href="#structure"
+          href="#top"
           className="text-lg font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
         >
-          HashMap 原理图解
+          Dancing Java
         </a>
 
         <nav
           aria-label="章节导航"
           className="hidden md:flex items-center gap-7 text-sm font-medium text-[#475569]"
         >
-          <a
-            href="#structure"
-            className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
-          >
-            底层结构
-          </a>
-          <a
-            href="#perturbation"
-            className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
-          >
-            扰动函数
-          </a>
-          <a
-            href="#resize"
-            className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
-          >
-            扩容机制
-          </a>
-          <a
-            href="#power-of-two"
-            className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
-          >
-            幂次论证
-          </a>
-          <a
-            href="#equality"
-            className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
-          >
-            判等契约
-          </a>
+          {links.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0"
+            >
+              {link.label}
+            </a>
+          ))}
         </nav>
 
         <button
