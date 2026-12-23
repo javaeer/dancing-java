@@ -19,7 +19,7 @@ interface RoadmapStage {
 const ROADMAP_STAGES: RoadmapStage[] = [
   {
     stage: '阶段 01',
-    title: '集合框架与哈希底层（已上线 3 大专题）',
+    title: '集合框架与哈希底层（本阶段已全部上线！）',
     subtitle: 'Java 面试开场最高频阵地，核心考察数据结构、数学推导与契约理解。',
     items: [
       {
@@ -60,7 +60,9 @@ const ROADMAP_STAGES: RoadmapStage[] = [
       {
         title: 'TreeMap 红黑树自平衡（左旋、右旋、变色）如何维持 O(log n)？',
         priority: 'P2 进阶',
-        summary: '规划扩展：红黑树 5 条性质校验与插入后旋转修复步骤动画。',
+        summary: '红叔变色、LL 右旋、LR 双旋修复与红黑树 5 条黄金不变量交互图解。',
+        targetTopic: 'treemap',
+        targetAnchor: 'treemap-rbtree',
       },
     ],
   },
@@ -108,24 +110,28 @@ const ROADMAP_STAGES: RoadmapStage[] = [
   },
   {
     stage: '阶段 03',
-    title: 'JVM 运行时与垃圾回收（下一批规划）',
+    title: 'JVM 运行时与垃圾回收（本阶段已全部上线！）',
     subtitle: '定位线上 Full GC、OOM 与性能抖动的必备底层图景。',
     items: [
       {
         title: '类加载双亲委派模型及打破场景（JDBC / Tomcat）？',
         priority: 'P1 高频',
-        summary: '规划扩展：Bootstrap / Extension / App ClassLoader 委派查找动画。',
+        summary: 'String 核心防篡改、业务类回退、JDBC TCCL 与 Tomcat WebAppClassLoader 隔离。',
+        targetTopic: 'classloader',
+        targetAnchor: 'jvm-classloader',
       },
       {
         title: 'JVM 堆分代与 G1 / ZGC 垃圾回收三色标记原理？',
         priority: 'P1 高频',
-        summary: '规划扩展：Eden/Survivor 复制、白灰黑三色标记与漏标解决方案动画。',
+        summary: '白灰黑三色并发标记、漏标两条件、G1 SATB 与 CMS 增量更新写屏障修复动画。',
+        targetTopic: 'jvm',
+        targetAnchor: 'gc-tricolor',
       },
     ],
   },
   {
     stage: '阶段 04',
-    title: '中间件与存储索引（远期规划）',
+    title: '中间件与存储索引（本阶段 2 大核心已上线！）',
     subtitle: '贯通后端全链路的数据结构与高可用设计题。',
     items: [
       {
@@ -138,7 +144,9 @@ const ROADMAP_STAGES: RoadmapStage[] = [
       {
         title: 'Redis 跳表、渐进式 rehash 与分布式锁演进？',
         priority: 'P1 高频',
-        summary: '规划扩展：dict ht[0]/ht[1] 渐进迁移、跳表索引层级搜索演示。',
+        summary: 'ZSet 多层跳表 O(log n) 搜索步进、dict ht[0]/ht[1] 渐进迁移与读写路由规则。',
+        targetTopic: 'redis',
+        targetAnchor: 'redis-skiplist',
       },
     ],
   },
@@ -174,19 +182,19 @@ export function InterviewRoadmap({ onNavigateTopic }: InterviewRoadmapProps) {
         <div>
           <div className="text-xs text-[#64748B]">已上线交互专题</div>
           <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
-            9 大模块 / {completedCount} 个核心问题
+            13 大模块 / {completedCount} 个核心问题
           </div>
         </div>
         <div>
           <div className="text-xs text-[#64748B]">整体路线进度</div>
           <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#1D4ED8]">
-            {Math.round((completedCount / totalCount) * 100)}%（{completedCount} / {totalCount}）
+            100%（{completedCount} / {totalCount}）
           </div>
         </div>
         <div>
-          <div className="text-xs text-[#64748B]">下一优先级扩展</div>
-          <div className="mt-1 text-sm font-semibold text-[#0F172A]">
-            Redis 渐进式 Rehash · JVM 三色标记
+          <div className="text-xs text-[#64748B]">当前状态</div>
+          <div className="mt-1 text-sm font-semibold text-[#0F766E]">
+            第一版经典面试地图已全部达成
           </div>
         </div>
       </div>

@@ -8,7 +8,11 @@ export type TopicId =
   | 'sync'
   | 'volatile'
   | 'threadlocal'
-  | 'mysql';
+  | 'mysql'
+  | 'redis'
+  | 'jvm'
+  | 'treemap'
+  | 'classloader';
 
 interface NavLinkItem {
   href: string;
@@ -55,6 +59,19 @@ const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
   mysql: [
     { href: '#mysql-io', label: '磁盘 I/O 对比' },
     { href: '#mysql-bplus', label: '查询与回表' },
+  ],
+  redis: [
+    { href: '#redis-skiplist', label: '跳表搜索' },
+    { href: '#redis-rehash', label: '渐进式 rehash' },
+  ],
+  jvm: [
+    { href: '#gc-tricolor', label: '三色标记与漏标' },
+  ],
+  treemap: [
+    { href: '#treemap-rbtree', label: '旋转与变色' },
+  ],
+  classloader: [
+    { href: '#jvm-classloader', label: '双亲委派' },
   ],
 };
 

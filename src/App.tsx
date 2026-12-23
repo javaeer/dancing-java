@@ -19,6 +19,10 @@ import { SynchronizedLab } from './components/SynchronizedLab';
 import { VolatileJmmLab } from './components/VolatileJmmLab';
 import { ThreadLocalLab } from './components/ThreadLocalLab';
 import { MysqlBPlusLab } from './components/MysqlBPlusLab';
+import { RedisInternalsLab } from './components/RedisInternalsLab';
+import { JvmGcTriColorLab } from './components/JvmGcTriColorLab';
+import { TreeMapRBTreeLab } from './components/TreeMapRBTreeLab';
+import { ClassLoaderLab } from './components/ClassLoaderLab';
 import { InterviewRoadmap } from './components/InterviewRoadmap';
 import {
   buildPutTrace,
@@ -81,6 +85,26 @@ const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
     id: 'mysql',
     label: 'MySQL B+ 树',
     subtitle: '磁盘页 I/O · 叶子链表 · 聚簇回表',
+  },
+  {
+    id: 'redis',
+    label: 'Redis 跳表 & Rehash',
+    subtitle: 'ZSet 多层跳表 · ht[0]/ht[1] 渐进迁移',
+  },
+  {
+    id: 'jvm',
+    label: 'JVM 三色标记',
+    subtitle: '漏标两条件 · G1 SATB · ZGC 读屏障',
+  },
+  {
+    id: 'treemap',
+    label: 'TreeMap 红黑树',
+    subtitle: '变色 · 左旋 · 右旋 · 5 条不变量',
+  },
+  {
+    id: 'classloader',
+    label: '双亲委派模型',
+    subtitle: '防篡改 · JDBC TCCL · Tomcat 隔离',
   },
 ];
 
@@ -301,8 +325,20 @@ export default function App() {
     } else if (activeTopic === 'threadlocal') {
       const el = document.getElementById('tl-leak');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
+    } else if (activeTopic === 'mysql') {
       const el = document.getElementById('mysql-io');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'redis') {
+      const el = document.getElementById('redis-skiplist');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'jvm') {
+      const el = document.getElementById('gc-tricolor');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'treemap') {
+      const el = document.getElementById('treemap-rbtree');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      const el = document.getElementById('jvm-classloader');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
@@ -399,6 +435,14 @@ export default function App() {
         {activeTopic === 'threadlocal' && <ThreadLocalLab />}
 
         {activeTopic === 'mysql' && <MysqlBPlusLab />}
+
+        {activeTopic === 'redis' && <RedisInternalsLab />}
+
+        {activeTopic === 'jvm' && <JvmGcTriColorLab />}
+
+        {activeTopic === 'treemap' && <TreeMapRBTreeLab />}
+
+        {activeTopic === 'classloader' && <ClassLoaderLab />}
       </main>
 
       <footer className="border-t border-[#E2E6EC] bg-white">

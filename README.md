@@ -1,6 +1,6 @@
 # Dancing Java · Java 经典面试题原理图解
 
-基于 **JDK 8** 规范构建的交互式动画与可视化教学平台。围绕 **高频经典面试题** 制定完整学习路线图，已上线 **9 大交互实验模块**：`HashMap`、`ConcurrentHashMap`、`LinkedHashMap & LRU`、`ThreadPoolExecutor`、`AQS & ReentrantLock`、`synchronized 锁升级`、`volatile & JMM`、`ThreadLocal` 与 `MySQL InnoDB B+ 树`。
+基于 **JDK 8** 规范构建的交互式动画与可视化教学平台。围绕 **高频经典面试题** 制定的第一版学习路线图已 **100% 全部上线（13 大交互模块 / 15 个核心问题）**，覆盖集合哈希、并发编程、线程池、JVM 运行时、MySQL B+ 树与 Redis 内核。
 
 > 仓库地址：[javaeer/dancing-java](https://github.com/javaeer/dancing-java)
 
@@ -123,12 +123,16 @@
         ├── VolatileJmmLab.tsx        # 专题七：JMM 可见性、count++ 非原子性与 DCL 重排序
         ├── ThreadLocalLab.tsx        # 专题八：强弱引用链、内存泄漏与 try-finally remove
         ├── MysqlBPlusLab.tsx         # 专题九：16KB 磁盘 I/O 对比、B+ 树范围扫描与回表
+        ├── RedisInternalsLab.tsx     # 专题十：ZSet 跳表搜索与 dict 渐进式 rehash
+        ├── JvmGcTriColorLab.tsx      # 专题十一：并发三色标记、漏标两条件与 SATB/增量更新
+        ├── TreeMapRBTreeLab.tsx      # 专题十二：红黑树变色、LL 右旋、LR 双旋与 5 条不变量
+        ├── ClassLoaderLab.tsx        # 专题十三：类加载双亲委派与 JDBC/Tomcat 打破场景
         └── InterviewRoadmap.tsx      # 面试路线图：P0/P1/P2 分级地图与一键跳转
 ```
 
 ---
 
-## 经典面试题扩展路线图（Roadmap）
+## 经典面试题扩展路线图（100% 满贯达成）
 
 ### 阶段 01：集合框架与哈希底层
 - [x] `HashMap` 底层结构、扰动函数与 2 倍扩容机制（P0）
@@ -136,20 +140,20 @@
 - [x] `==`、`equals` 与 `hashCode` 契约及失踪事故（P0）
 - [x] `ConcurrentHashMap` 并发机制与禁止 `null`（P0）
 - [x] `LinkedHashMap` 与 `O(1)` 手写 LRU 缓存（P1）
-- [ ] `TreeMap` 红黑树自平衡（左旋 / 右旋 / 变色）（P2）
+- [x] `TreeMap` 红黑树自平衡（左旋 / 右旋 / 变色）（P2）
 
-### 阶段 02：并发编程与线程池（已全部上线！）
+### 阶段 02：并发编程与线程池
 - [x] `ThreadPoolExecutor` 调度顺序、拒绝策略与 `ctl` 状态机（P0）
 - [x] `AQS` 与 `ReentrantLock` 公平/非公平插队与可重入（P0）
 - [x] `synchronized` 锁升级全过程（Mark Word 演变）（P0）
 - [x] `volatile` 可见性、有序性与非原子性 JMM 演示（P1）
 - [x] `ThreadLocal` 弱引用 Key 内存泄漏机制（P1）
 
-### 阶段 03 & 04：JVM / 存储索引（持续扩展）
+### 阶段 03 & 04：JVM / 存储索引
 - [x] MySQL InnoDB 为什么选 B+ 树？（P0）
-- [ ] 类加载双亲委派模型及打破场景（P1）
-- [ ] JVM 分代与 G1 / ZGC 三色标记算法（P1）
-- [ ] Redis 跳表与渐进式 rehash（P1）
+- [x] Redis 跳表与渐进式 rehash（P1）
+- [x] JVM 分代与 G1 / ZGC 三色标记算法（P1）
+- [x] 类加载双亲委派模型及打破场景（P1）
 
 ---
 
