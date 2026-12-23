@@ -66,7 +66,7 @@ const ROADMAP_STAGES: RoadmapStage[] = [
   },
   {
     stage: '阶段 02',
-    title: '并发编程与线程池（已上线 2 大专题）',
+    title: '并发编程与线程池（本阶段 5 大核心已全部上线！）',
     subtitle: '中高级 Java 岗位核心分水岭，重点考核状态机、锁底层与线上故障排查。',
     items: [
       {
@@ -86,17 +86,23 @@ const ROADMAP_STAGES: RoadmapStage[] = [
       {
         title: 'synchronized 锁升级全过程（无锁 → 偏向 → 轻量级 → 重量级）？',
         priority: 'P0 必考',
-        summary: '规划扩展：Mark Word 比特位实时演变与自旋锁膨胀动画。',
+        summary: 'HotSpot 64 位 Mark Word 实时演变、hashCode 撤销偏向陷阱与 ObjectMonitor 队列。',
+        targetTopic: 'sync',
+        targetAnchor: 'sync-upgrade',
       },
       {
         title: 'volatile 如何保证可见性与有序性？为什么不保证原子性？',
         priority: 'P1 高频',
-        summary: '规划扩展：JMM 工作内存 vs 主内存、内存屏障与 i++ 并发丢失动画。',
+        summary: 'JMM 主/工作内存、MESI 缓存失效、count++ 丢失更新交错与 DCL 单例重排序。',
+        targetTopic: 'volatile',
+        targetAnchor: 'volatile-vis',
       },
       {
         title: 'ThreadLocal 内存泄漏原理与父子线程传递？',
         priority: 'P1 高频',
-        summary: '规划扩展：ThreadLocalMap 弱引用 Key 与强引用 Value 回收断链图解。',
+        summary: 'ThreadLocalMap 弱引用 Key、强引用 Value 泄漏链与 try-finally remove() 范式。',
+        targetTopic: 'threadlocal',
+        targetAnchor: 'tl-leak',
       },
     ],
   },
@@ -125,7 +131,9 @@ const ROADMAP_STAGES: RoadmapStage[] = [
       {
         title: 'MySQL InnoDB 为什么选 B+ 树而不是哈希或红黑树？',
         priority: 'P0 必考',
-        summary: '规划扩展：磁盘页 I/O 对比、聚簇索引回表与范围扫描叶子链表动画。',
+        summary: '16KB 磁盘页 I/O 高度对比、叶子双向链表范围扫描与二级索引回表机制。',
+        targetTopic: 'mysql',
+        targetAnchor: 'mysql-io',
       },
       {
         title: 'Redis 跳表、渐进式 rehash 与分布式锁演进？',
@@ -166,7 +174,7 @@ export function InterviewRoadmap({ onNavigateTopic }: InterviewRoadmapProps) {
         <div>
           <div className="text-xs text-[#64748B]">已上线交互专题</div>
           <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-[#0F766E]">
-            5 大模块 / {completedCount} 个核心问题
+            9 大模块 / {completedCount} 个核心问题
           </div>
         </div>
         <div>
@@ -178,7 +186,7 @@ export function InterviewRoadmap({ onNavigateTopic }: InterviewRoadmapProps) {
         <div>
           <div className="text-xs text-[#64748B]">下一优先级扩展</div>
           <div className="mt-1 text-sm font-semibold text-[#0F172A]">
-            synchronized 锁升级 · volatile JMM
+            Redis 渐进式 Rehash · JVM 三色标记
           </div>
         </div>
       </div>

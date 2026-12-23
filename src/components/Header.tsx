@@ -4,7 +4,11 @@ export type TopicId =
   | 'concurrent'
   | 'linked'
   | 'threadpool'
-  | 'aqs';
+  | 'aqs'
+  | 'sync'
+  | 'volatile'
+  | 'threadlocal'
+  | 'mysql';
 
 interface NavLinkItem {
   href: string;
@@ -37,6 +41,20 @@ const TOPIC_NAV_LINKS: Record<TopicId, NavLinkItem[]> = {
   ],
   aqs: [
     { href: '#aqs-queue', label: 'CLH 同步队列' },
+  ],
+  sync: [
+    { href: '#sync-upgrade', label: 'Mark Word 升级' },
+  ],
+  volatile: [
+    { href: '#volatile-vis', label: 'JMM 可见性' },
+    { href: '#volatile-atomic', label: '非原子性' },
+  ],
+  threadlocal: [
+    { href: '#tl-leak', label: '引用链与泄漏' },
+  ],
+  mysql: [
+    { href: '#mysql-io', label: '磁盘 I/O 对比' },
+    { href: '#mysql-bplus', label: '查询与回表' },
   ],
 };
 

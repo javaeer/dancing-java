@@ -15,6 +15,10 @@ import { ConcurrentHashMapLab } from './components/ConcurrentHashMapLab';
 import { LinkedHashMapLab } from './components/LinkedHashMapLab';
 import { ThreadPoolLab } from './components/ThreadPoolLab';
 import { AqsLockLab } from './components/AqsLockLab';
+import { SynchronizedLab } from './components/SynchronizedLab';
+import { VolatileJmmLab } from './components/VolatileJmmLab';
+import { ThreadLocalLab } from './components/ThreadLocalLab';
+import { MysqlBPlusLab } from './components/MysqlBPlusLab';
 import { InterviewRoadmap } from './components/InterviewRoadmap';
 import {
   buildPutTrace,
@@ -57,6 +61,26 @@ const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
     id: 'aqs',
     label: 'AQS & ReentrantLock',
     subtitle: 'CLH 同步队列 · 公平插队 · 可重入',
+  },
+  {
+    id: 'sync',
+    label: 'synchronized 锁升级',
+    subtitle: '64 位 Mark Word · 偏向/轻量/重量级锁',
+  },
+  {
+    id: 'volatile',
+    label: 'volatile & JMM',
+    subtitle: '可见性 · 非原子性 · DCL 指令重排',
+  },
+  {
+    id: 'threadlocal',
+    label: 'ThreadLocal',
+    subtitle: '弱引用 Key · 内存泄漏 · remove 范式',
+  },
+  {
+    id: 'mysql',
+    label: 'MySQL B+ 树',
+    subtitle: '磁盘页 I/O · 叶子链表 · 聚簇回表',
   },
 ];
 
@@ -265,8 +289,20 @@ export default function App() {
     } else if (activeTopic === 'threadpool') {
       const el = document.getElementById('tp-flow');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
+    } else if (activeTopic === 'aqs') {
       const el = document.getElementById('aqs-queue');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'sync') {
+      const el = document.getElementById('sync-upgrade');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'volatile') {
+      const el = document.getElementById('volatile-vis');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (activeTopic === 'threadlocal') {
+      const el = document.getElementById('tl-leak');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      const el = document.getElementById('mysql-io');
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
@@ -355,6 +391,14 @@ export default function App() {
         {activeTopic === 'threadpool' && <ThreadPoolLab />}
 
         {activeTopic === 'aqs' && <AqsLockLab />}
+
+        {activeTopic === 'sync' && <SynchronizedLab />}
+
+        {activeTopic === 'volatile' && <VolatileJmmLab />}
+
+        {activeTopic === 'threadlocal' && <ThreadLocalLab />}
+
+        {activeTopic === 'mysql' && <MysqlBPlusLab />}
       </main>
 
       <footer className="border-t border-[#E2E6EC] bg-white">

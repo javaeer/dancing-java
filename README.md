@@ -1,6 +1,6 @@
 # Dancing Java · Java 经典面试题原理图解
 
-基于 **JDK 8** 规范构建的交互式动画与可视化教学平台。围绕 **高频经典面试题** 制定完整学习路线图，已上线 **5 大交互实验模块**：`HashMap`、`ConcurrentHashMap`、`LinkedHashMap & LRU`、`ThreadPoolExecutor` 与 `AQS & ReentrantLock`。
+基于 **JDK 8** 规范构建的交互式动画与可视化教学平台。围绕 **高频经典面试题** 制定完整学习路线图，已上线 **9 大交互实验模块**：`HashMap`、`ConcurrentHashMap`、`LinkedHashMap & LRU`、`ThreadPoolExecutor`、`AQS & ReentrantLock`、`synchronized 锁升级`、`volatile & JMM`、`ThreadLocal` 与 `MySQL InnoDB B+ 树`。
 
 > 仓库地址：[javaeer/dancing-java](https://github.com/javaeer/dancing-java)
 
@@ -119,6 +119,10 @@
         ├── LinkedHashMapLab.tsx      # 专题三：双层结构、LRU 缓存模拟与 Map 横向选型表
         ├── ThreadPoolLab.tsx         # 专题四：线程池四步调度、拒绝策略、ctl 32 位状态机
         ├── AqsLockLab.tsx            # 专题五：AQS volatile state、CLH 队列与公平/非公平插队
+        ├── SynchronizedLab.tsx       # 专题六：64 位 Mark Word 锁升级与 ObjectMonitor 队列
+        ├── VolatileJmmLab.tsx        # 专题七：JMM 可见性、count++ 非原子性与 DCL 重排序
+        ├── ThreadLocalLab.tsx        # 专题八：强弱引用链、内存泄漏与 try-finally remove
+        ├── MysqlBPlusLab.tsx         # 专题九：16KB 磁盘 I/O 对比、B+ 树范围扫描与回表
         └── InterviewRoadmap.tsx      # 面试路线图：P0/P1/P2 分级地图与一键跳转
 ```
 
@@ -134,17 +138,17 @@
 - [x] `LinkedHashMap` 与 `O(1)` 手写 LRU 缓存（P1）
 - [ ] `TreeMap` 红黑树自平衡（左旋 / 右旋 / 变色）（P2）
 
-### 阶段 02：并发编程与线程池
+### 阶段 02：并发编程与线程池（已全部上线！）
 - [x] `ThreadPoolExecutor` 调度顺序、拒绝策略与 `ctl` 状态机（P0）
 - [x] `AQS` 与 `ReentrantLock` 公平/非公平插队与可重入（P0）
-- [ ] `synchronized` 锁升级全过程（Mark Word 演变）（P0）
-- [ ] `volatile` 可见性、有序性与非原子性 JMM 演示（P1）
-- [ ] `ThreadLocal` 弱引用 Key 内存泄漏机制（P1）
+- [x] `synchronized` 锁升级全过程（Mark Word 演变）（P0）
+- [x] `volatile` 可见性、有序性与非原子性 JMM 演示（P1）
+- [x] `ThreadLocal` 弱引用 Key 内存泄漏机制（P1）
 
-### 阶段 03 & 04：JVM / 存储索引（后续批次）
+### 阶段 03 & 04：JVM / 存储索引（持续扩展）
+- [x] MySQL InnoDB 为什么选 B+ 树？（P0）
 - [ ] 类加载双亲委派模型及打破场景（P1）
 - [ ] JVM 分代与 G1 / ZGC 三色标记算法（P1）
-- [ ] MySQL InnoDB 为什么选 B+ 树？（P0）
 - [ ] Redis 跳表与渐进式 rehash（P1）
 
 ---
