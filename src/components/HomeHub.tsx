@@ -16,6 +16,8 @@ import {
   type TopicId,
 } from '../data/topics';
 
+type DirFilter = 'all' | 'todo' | 'bookmarked' | 'flagship';
+
 interface HomeHubProps {
   onSelectTopic: (topicId: TopicId, anchor?: string) => void;
   onOpenSearch: () => void;
@@ -30,23 +32,23 @@ const TRACK_INFO: Record<
 > = {
   mid: {
     label: '1–3 年核心夯实',
-    desc: '打穿集合哈希、JUC 并发、MySQL 事务锁、Redis 缓存与 Spring 事务高频坑。',
+    desc: '打穿集合哈希、JUC 并发、TCP/TLS 网络、MySQL 事务锁、Redis 缓存与 Spring 事务坑。',
     recommended: ['hashmap', 'concurrent', 'threadpool', 'aqs', 'tcp', 'mvcc', 'rediscache', 'springpitfalls'],
   },
   senior: {
     label: '3–5 年+ 大厂进阶',
-    desc: '重点补齐分库分表、分布式锁、OAuth 2.1、Kafka/Flink/CK、排障与秒杀高并发。',
-    recommended: ['mysqlengine', 'sharding', 'security', 'distlock', 'olap', 'seckill', 'resilience', 'obs'],
+    desc: '重点补齐分库分表、Raft/LSM 存储底座、分布式锁、OAuth 2.1、K8s 进阶、Linux 堆外与秒杀。',
+    recommended: ['mysqlengine', 'raft', 'lsmtree', 'security', 'k8sadv', 'linuxoffheap', 'seckill', 'obs'],
   },
   architect: {
     label: '架构师 / 高可用专家',
-    desc: '从系统边界思考多活容灾、实时 OLAP、IM/Feed 系统设计、可扩展 SPI 与容量模型。',
-    recommended: ['multiregion', 'sysdesign', 'seckill', 'olap', 'ext', 'capacity', 'obs', 'postgres'],
+    desc: '从系统边界思考多活容灾、DDD 建模、实时 OLAP、IM/Feed 设计、Java 21–25 与容量模型。',
+    recommended: ['multiregion', 'ddd', 'sysdesign', 'olap', 'ext', 'javamodern', 'capacity', 'postgres'],
   },
   ai: {
     label: 'AI + Java 复合岗',
-    desc: '掌握 PostgreSQL pgvector HNSW、Spring AI RAG 精排与 MCP / Agent 工作流协议。',
-    recommended: ['postgres', 'ai', 'mcp', 'security', 'netty', 'k8s'],
+    desc: '掌握 PostgreSQL pgvector HNSW、Spring AI RAG 精排、MCP / Agent 工作流与容器调优。',
+    recommended: ['postgres', 'ai', 'mcp', 'security', 'javamodern', 'k8sadv'],
   },
 };
 
@@ -58,6 +60,7 @@ export function HomeHub({
   lastTopic,
 }: HomeHubProps) {
   const [track, setTrack] = useState<CareerTrack>('senior');
+  const [dirFilter, setDirFilter] = useState<DirFilter>('all');
 
   const doneCount = completed.filter((id) => STUDY_TOPICS.some((t) => t.id === id)).length;
   const pct = Math.round((doneCount / STUDY_TOPICS.length) * 100);
@@ -79,8 +82,8 @@ export function HomeHub({
             把后端核心原理、真实事故现场与架构权衡做成可动手拆解的图解实验
           </h1>
           <p className="text-[15px] leading-[1.75] text-[#475569] max-w-[66ch]">
-            覆盖集合并发、TCP/TLS 网络、MySQL &amp; PostgreSQL、Redis/ES/MQ、Flink/ClickHouse 实时数仓、
-            Spring 安全与高频坑、百万高并发高可用，以及 MCP / AI 工程化全链路。桌面与移动端均可流畅操作。
+            覆盖集合并发、TCP/TLS 网络、Linux &amp; 堆外内存、Raft &amp; LSM 存储底座、MySQL/PostgreSQL、
+            实时 OLAP、Spring 安全与 DDD、K8s 进阶、高并发高可用以及 MCP / AI 工程化。桌面与移动端按需懒加载，秒开流畅。
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -111,7 +114,6 @@ export function HomeHub({
           </div>
         </div>
 
-        {/* Right Compact Honest Metrics */}
         <aside className="lg:col-span-4 bg-white border border-[#E2E6EC] rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#0F172A]">我的学习进度</span>
@@ -146,7 +148,7 @@ export function HomeHub({
             onClick={() => onSelectTopic('quiz')}
             className="w-full py-2.5 rounded-md border border-[#1D4ED8]/30 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           >
-            进入模拟面试自测与错题本
+            进入 40+ 题模拟面试与错题本
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </aside>
@@ -156,9 +158,9 @@ export function HomeHub({
       <section id="hub-tracks" className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
         <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-mono text-[#1D4ED8] font-medium">按目标岗位选路径</div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">按目标岗位选 7 天冲刺路径</div>
             <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
-              不用从头硬刷 40 页，先打穿当前最值钱的 6–8 个核心实验
+              不用从头硬刷 {STUDY_TOPICS.length} 页，先打穿当下最值钱的核心实验
             </h2>
           </div>
 
@@ -185,6 +187,7 @@ export function HomeHub({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {TRACK_INFO[track].recommended.map((tid, idx) => {
               const t = TOPIC_MAP[tid];
+              if (!t) return null;
               const isDone = completed.includes(tid);
               return (
                 <button
@@ -210,50 +213,47 @@ export function HomeHub({
         </div>
       </section>
 
-      {/* Bookmarks Quick Row (if any) */}
-      {bookmarks.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-1.5">
-            <Bookmark className="w-4 h-4 text-[#B45309]" fill="currentColor" />
-            我收藏的重点专题
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {bookmarks
-              .filter((id) => Boolean(TOPIC_MAP[id]))
-              .map((id) => {
-                const t = TOPIC_MAP[id];
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => onSelectTopic(id)}
-                    className="text-left p-3.5 bg-white border border-[#FDE68A] hover:border-[#F59E0B] rounded-lg cursor-pointer transition-colors"
-                  >
-                    <div className="text-sm font-semibold text-[#0F172A]">{t.label}</div>
-                    <div className="text-[11px] text-[#64748B] truncate mt-0.5">{t.subtitle}</div>
-                  </button>
-                );
-              })}
-          </div>
-        </section>
-      )}
-
-      {/* 6-Domain Full Directory */}
+      {/* 6-Domain Full Directory with Quick Filters */}
       <section id="hub-domains" className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <div className="text-xs font-mono text-[#64748B]">全站知识地图</div>
             <h2 className="text-xl font-bold text-[#0F172A] mt-0.5">6 大能力域完整索引</h2>
           </div>
-          <span className="text-xs text-[#64748B]">
-            点击任意专题直达 · 右上角可随时 <span className="font-mono text-[#0F172A]">⌘K</span> 搜索
-          </span>
+
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E6EC]/60 rounded-md text-xs">
+            {(
+              [
+                { id: 'all', label: '全部' },
+                { id: 'todo', label: '待学习' },
+                { id: 'bookmarked', label: `已收藏 (${bookmarks.length})` },
+                { id: 'flagship', label: '旗舰深挖' },
+              ] as Array<{ id: DirFilter; label: string }>
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setDirFilter(f.id)}
+                className={`px-3 py-1 rounded font-semibold cursor-pointer transition-colors ${
+                  dirFilter === f.id ? 'bg-white text-[#1D4ED8] shadow-xs' : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {DOMAINS.filter((d) => d.id !== 'overview').map((dom) => {
-            const items = TOPICS.filter((t) => t.domain === dom.id);
-            const domDone = items.filter((t) => completed.includes(t.id)).length;
+            const rawItems = TOPICS.filter((t) => t.domain === dom.id);
+            const items = rawItems.filter((t) => {
+              if (dirFilter === 'todo') return !completed.includes(t.id);
+              if (dirFilter === 'bookmarked') return bookmarks.includes(t.id);
+              if (dirFilter === 'flagship') return t.depth === 'flagship';
+              return true;
+            });
+            const domDone = rawItems.filter((t) => completed.includes(t.id)).length;
             return (
               <div
                 key={dom.id}
@@ -263,41 +263,54 @@ export function HomeHub({
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-base font-bold text-[#0F172A]">{dom.label}</h3>
                     <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
-                      {domDone}/{items.length}
+                      {domDone}/{rawItems.length}
                     </span>
                   </div>
                   <p className="text-xs text-[#64748B] mt-1 leading-relaxed">{dom.desc}</p>
                 </div>
 
                 <div className="divide-y divide-[#F1F5F9] flex-1">
-                  {items.map((item) => {
-                    const isDone = completed.includes(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onSelectTopic(item.id)}
-                        className="w-full text-left px-5 py-3 flex items-center justify-between gap-3 hover:bg-[#EFF6FF]/60 cursor-pointer transition-colors group"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[13px] font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] truncate">
-                              {item.label}
-                            </span>
-                            {isDone && (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
-                            )}
+                  {items.length === 0 ? (
+                    <div className="px-5 py-6 text-xs text-[#94A3B8]">
+                      当前筛选下该域暂无条目
+                    </div>
+                  ) : (
+                    items.map((item) => {
+                      const isDone = completed.includes(item.id);
+                      const isSaved = bookmarks.includes(item.id);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => onSelectTopic(item.id)}
+                          className="w-full text-left px-5 py-3 flex items-center justify-between gap-3 hover:bg-[#EFF6FF]/60 cursor-pointer transition-colors group"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[13px] font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] truncate">
+                                {item.label}
+                              </span>
+                              {isDone && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+                              )}
+                              {isSaved && (
+                                <Bookmark
+                                  className="w-3 h-3 text-[#B45309] shrink-0"
+                                  fill="currentColor"
+                                />
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#64748B] truncate mt-0.5">
+                              {item.subtitle}
+                            </div>
                           </div>
-                          <div className="text-[11px] text-[#64748B] truncate mt-0.5">
-                            {item.subtitle}
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-mono text-[#94A3B8] shrink-0">
-                          {item.depth === 'flagship' ? '深挖' : '标准'}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <span className="text-[11px] font-mono text-[#94A3B8] shrink-0">
+                            {item.depth === 'flagship' ? '深挖' : '标准'}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             );

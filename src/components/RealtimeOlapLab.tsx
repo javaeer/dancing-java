@@ -4,30 +4,75 @@ import { CodeSnippet, FollowUpPanel, LabHero, StepController, useAutoStep } from
 const PIPELINE_STAGES = [
   { name: 'MySQL 主库 (OLTP)', role: '业务行存 · 产出 Binlog', detail: '业务订单写入 MySQL，绝不直接跑大范围 GROUP BY 分析查询，避免打满 CPU/缓冲池拖垮交易。' },
   { name: 'Debezium / Canal (CDC)', role: '解析 Row Binlog 无侵入抓取', detail: '伪装成从库订阅 Binlog，实时把 INSERT/UPDATE/DELETE 转为结构化事件流，业务代码零侵入。' },
-  { name: 'Kafka (KRaft 无 ZK)', role: '解耦削峰 · 按主键分区保序', detail: '同一 orderId 进同一分区保证变更有序；Kraft 模式用内置 Raft 取代 ZooKeeper，支持百万级分区元数据恢复。' },
+  { name: 'Kafka (KRaft 无 ZK)', role: '解耦削峰 · 按主键分区保序', detail: '同一 orderId 进同一分区保证变更有序；KRaft 模式用内置 Raft 取代 ZooKeeper，支持百万级分区元数据恢复。' },
   { name: 'Apache Flink', role: '有状态流计算 · Watermark/Checkpoint', detail: '实时关联维度表、按 1 分钟滚动窗口做 GMV 聚合与风控规则判定，靠 Chandy-Lamport Checkpoint 保障 Exactly-Once。' },
   { name: 'ClickHouse (MergeTree)', role: '列式压缩存储 · 亚秒级 OLAP', detail: '批量攒批写入（每批 1w+ 行！），按列压缩只扫描指标所需列，千万/亿级报表查询压进几百毫秒。' },
 ];
+
+interface StreamEvent {
+  id: number;
+  eventTime: number;
+  arrivalWm: number;
+  label: string;
+  bucket: 'window' | 'late-side';
+}
 
 export function RealtimeOlapLab() {
   const pager = useAutoStep(PIPELINE_STAGES.length, 1900);
   const st = PIPELINE_STAGES[pager.step];
   const [maxOutOfOrderSec, setMaxOutOfOrderSec] = useState(5);
-  const [eventDelaySec, setEventDelaySec] = useState(3);
   const [storageMode, setStorageMode] = useState<'row' | 'col'>('col');
 
-  const isLate = eventDelaySec > maxOutOfOrderSec;
+  // Live Watermark Event Stream Injector (Window is [0, 10])
+  const [maxEventTime, setMaxEventTime] = useState(8);
+  const [events, setEvents] = useState<StreamEvent[]>([
+    { id: 1, eventTime: 4, arrivalWm: 0, label: 'E1(t=4s)', bucket: 'window' },
+    { id: 2, eventTime: 8, arrivalWm: 3, label: 'E2(t=8s)', bucket: 'window' },
+  ]);
+  const [nextId, setNextId] = useState(3);
+  const currentWm = maxEventTime - maxOutOfOrderSec;
+  const windowEnd = 10;
+  const windowFired = currentWm >= windowEnd;
+
+  const injectEvent = (eventTime: number, tag: string) => {
+    const newMax = Math.max(maxEventTime, eventTime);
+    const wmBefore = currentWm;
+    const isTooLate = eventTime < windowEnd && wmBefore >= windowEnd;
+    setEvents((prev) => [
+      ...prev.slice(-7),
+      {
+        id: nextId,
+        eventTime,
+        arrivalWm: wmBefore,
+        label: `${tag}(t=${eventTime}s)`,
+        bucket: isTooLate ? 'late-side' : 'window',
+      },
+    ]);
+    setMaxEventTime(newMax);
+    setNextId((n) => n + 1);
+  };
+
+  const resetStream = () => {
+    setMaxEventTime(8);
+    setNextId(3);
+    setEvents([
+      { id: 1, eventTime: 4, arrivalWm: 0, label: 'E1(t=4s)', bucket: 'window' },
+      { id: 2, eventTime: 8, arrivalWm: 3, label: 'E2(t=8s)', bucket: 'window' },
+    ]);
+  };
+
+  const xPos = (t: number) => 56 + (Math.min(20, Math.max(0, t)) / 20) * 580;
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
       <LabHero
         id="olap-pipeline"
-        eyebrow="v4 市场硬缺口补齐 · 实时数仓与 OLAP"
-        title="CDC → Kafka KRaft → Flink 水位线 → ClickHouse 列式存储"
+        eyebrow="v5 深化图解 · 实时数仓与 OLAP"
+        title="CDC → Kafka KRaft → Flink 水位线流注入 → ClickHouse 列存"
         description={
           <>
             中大型电商、风控与监控系统最标准的架构回答：如何做到<strong className="text-[#0F172A]">业务零侵入</strong>的同时，在亚秒级内给出亿级数据实时大屏？
-            逐步走通链路并测试 Flink 乱序迟到事件处理与列式 I/O 对比。
+            亲手向 Flink 窗口注入<strong className="text-[#1D4ED8]">正常/乱序/迟到事件</strong>，实时观察 Watermark 推进与 Side Output 分流。
           </>
         }
       />
@@ -77,37 +122,116 @@ export function RealtimeOlapLab() {
         />
       </section>
 
-      {/* Lab 2: Flink Watermark & Late Event */}
+      {/* Lab 2: Live Flink Event-Time Watermark Injector */}
       <section id="olap-watermark" className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
-        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
-          <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 02 · Flink Event-Time Watermark 容忍乱序</div>
-          <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
-            Watermark = maxEventTime − allowedOutOfOrderness
-          </h2>
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 02 · Flink 实时事件流注入（窗口 [0s, 10s)）</div>
+            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">
+              Watermark = maxEventTime ({maxEventTime}s) − 容忍 ({maxOutOfOrderSec}s) = <span className="font-mono text-[#1D4ED8]">{currentWm}s</span>
+            </h2>
+          </div>
+          <span className={`font-mono text-xs font-bold ${windowFired ? 'text-[#B91C1C]' : 'text-[#0F766E]'}`}>
+            {windowFired ? '窗口 [0,10) 已关闭触发！' : '窗口 [0,10) 仍在收数据'}
+          </span>
         </div>
 
         <div className="p-4 sm:p-6 space-y-4 text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label className="bg-[#F8FAFC] border border-[#E2E6EC] rounded-lg p-4 space-y-2 block">
-              <div className="flex justify-between">
-                <span className="font-semibold text-[#0F172A]">Watermark 最大乱序容忍</span>
-                <span className="font-mono font-bold text-[#1D4ED8]">{maxOutOfOrderSec} 秒</span>
-              </div>
-              <input type="range" min={1} max={15} value={maxOutOfOrderSec} onChange={(e) => setMaxOutOfOrderSec(Number(e.target.value))} className="w-full accent-[#1D4ED8]" />
-            </label>
-            <label className="bg-[#F8FAFC] border border-[#E2E6EC] rounded-lg p-4 space-y-2 block">
-              <div className="flex justify-between">
-                <span className="font-semibold text-[#0F172A]">网络抖动导致某条订单迟到</span>
-                <span className={`font-mono font-bold ${isLate ? 'text-[#B91C1C]' : 'text-[#0F766E]'}`}>{eventDelaySec} 秒</span>
-              </div>
-              <input type="range" min={0} max={15} value={eventDelaySec} onChange={(e) => setEventDelaySec(Number(e.target.value))} className="w-full accent-[#B45309]" />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => injectEvent(7, '乱序')}
+              className="px-3 py-1.5 rounded border border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8] font-semibold cursor-pointer hover:bg-[#DBEAFE]"
+            >
+              + 注入乱序订单 (t=7s)
+            </button>
+            <button
+              type="button"
+              onClick={() => injectEvent(16, '推进')}
+              className="px-3 py-1.5 rounded border border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] font-semibold cursor-pointer hover:bg-[#CCFBF1]"
+            >
+              + 注入新订单 (t=16s · 推高 WM)
+            </button>
+            <button
+              type="button"
+              onClick={() => injectEvent(5, '迟到')}
+              className="px-3 py-1.5 rounded border border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C] font-semibold cursor-pointer hover:bg-[#FEE2E2]"
+            >
+              + 注入迟到订单 (t=5s)
+            </button>
+            <button
+              type="button"
+              onClick={resetStream}
+              className="px-3 py-1.5 rounded border border-[#CBD5E1] bg-white text-[#475569] font-medium cursor-pointer"
+            >
+              重置流
+            </button>
+            <label className="ml-auto flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E6EC] rounded px-3 py-1">
+              <span className="text-[#475569]">乱序容忍</span>
+              <input type="range" min={1} max={8} value={maxOutOfOrderSec} onChange={(e) => setMaxOutOfOrderSec(Number(e.target.value))} className="w-20 accent-[#1D4ED8]" />
+              <span className="font-mono font-bold text-[#1D4ED8]">{maxOutOfOrderSec}s</span>
             </label>
           </div>
 
-          <div className={`p-4 rounded-lg border leading-relaxed ${isLate ? 'bg-[#FEF2F2] border-[#FECACA] text-[#7F1D1D]' : 'bg-[#F0FDFA] border-[#99F6E4] text-[#115E59]'}`}>
-            {isLate
-              ? `⚠ 窗口已关闭触发计算！该订单迟到 ${eventDelaySec}s > 容忍阈值 ${maxOutOfOrderSec}s。需依赖 allowedLateness() 重算窗口或 sideOutputLateData() 写入侧输出流异步补偿，否则大屏 GMV 会少计！`
-              : `✓ 成功捕获进原窗口！迟到 ${eventDelaySec}s ≤ 容忍 ${maxOutOfOrderSec}s，Watermark 尚未推进越过窗口结束边界。`}
+          <div className="overflow-x-auto subtle-scroll border border-[#E2E6EC] rounded-lg bg-[#FCFDFF] p-3">
+            <svg viewBox="0 0 680 150" className="w-full min-w-[520px] block" role="img" aria-label="Flink Watermark 推进与侧输出流">
+              {/* Window [0, 10) highlight */}
+              <rect x={xPos(0)} y="24" width={xPos(10) - xPos(0)} height="80" rx="6" fill={windowFired ? '#FEF2F2' : '#F0FDFA'} stroke={windowFired ? '#FECACA' : '#99F6E4'} strokeWidth="1.5" />
+              <text x={(xPos(0) + xPos(10)) / 2} y="40" textAnchor="middle" fontSize="10" fontWeight="700" fill={windowFired ? '#B91C1C' : '#0F766E'}>
+                Window [0s, 10s) {windowFired ? '· 已触发关窗' : '· 开放接收'}
+              </text>
+
+              {/* Time axis */}
+              <line x1={xPos(0)} y1="108" x2={xPos(20)} y2="108" stroke="#94A3B8" strokeWidth="1.5" />
+              {[0, 5, 10, 15, 20].map((t) => (
+                <g key={t}>
+                  <line x1={xPos(t)} y1="104" x2={xPos(t)} y2="112" stroke="#64748B" />
+                  <text x={xPos(t)} y="126" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="#64748B">{t}s</text>
+                </g>
+              ))}
+
+              {/* Watermark vertical bar */}
+              <line x1={xPos(currentWm)} y1="16" x2={xPos(currentWm)} y2="114" stroke="#1D4ED8" strokeWidth="2.5" strokeDasharray="5 3" />
+              <rect x={Math.max(8, xPos(currentWm) - 34)} y="2" width="68" height="16" rx="4" fill="#1D4ED8" />
+              <text x={Math.max(42, xPos(currentWm))} y="13" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700" fill="#FFFFFF">
+                WM={currentWm}s
+              </text>
+
+              {/* Injected event dots */}
+              {events.map((ev, idx) => {
+                const isLate = ev.bucket === 'late-side';
+                const cy = 60 + (idx % 3) * 16;
+                return (
+                  <g key={ev.id}>
+                    <circle cx={xPos(ev.eventTime)} cy={cy} r="6.5" fill={isLate ? '#B91C1C' : '#0F766E'} stroke="#FFFFFF" strokeWidth="1.5" />
+                    <text x={xPos(ev.eventTime)} y={cy + 3} textAnchor="middle" fontSize="8" fill="#FFFFFF" fontWeight="700">
+                      {ev.eventTime}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Legend */}
+              <circle cx="70" cy="141" r="4" fill="#0F766E" />
+              <text x="80" y="144" fontSize="9.5" fill="#475569">进入窗口正常聚合</text>
+              <circle cx="210" cy="141" r="4" fill="#B91C1C" />
+              <text x="220" y="144" fontSize="9.5" fill="#B91C1C">关窗后到达 → Side Output 侧输出流补偿</text>
+            </svg>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {events.map((ev) => (
+              <span
+                key={ev.id}
+                className={`px-2 py-0.5 rounded font-mono text-[11px] border ${
+                  ev.bucket === 'late-side'
+                    ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                    : 'bg-[#F0FDFA] border-[#99F6E4] text-[#0F766E]'
+                }`}
+              >
+                {ev.label} → {ev.bucket === 'late-side' ? 'SideOutput' : 'Window'}
+              </span>
+            ))}
           </div>
         </div>
       </section>

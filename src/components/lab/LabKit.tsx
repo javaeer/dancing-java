@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Pause,
   Play,
   RotateCcw,
@@ -159,6 +161,72 @@ export function useAutoStep(total: number, intervalMs = 1700) {
   };
 }
 
+const KEYWORDS = new Set([
+  'public', 'private', 'protected', 'class', 'interface', 'return', 'if', 'else', 'for', 'while',
+  'try', 'catch', 'finally', 'throw', 'throws', 'new', 'void', 'boolean', 'int', 'long', 'var',
+  'final', 'static', 'null', 'true', 'false', 'local', 'then', 'end', 'SELECT', 'FROM', 'WHERE',
+  'INSERT', 'INTO', 'UPDATE', 'DELETE', 'CREATE', 'TABLE', 'INDEX', 'ON', 'USING', 'WITH', 'AS',
+  'ORDER', 'BY', 'LIMIT', 'PRIMARY', 'KEY', 'NOT', 'NULL', 'EXTENSION', 'EXISTS', 'PARTITION',
+  'ENGINE', 'GROUP', 'AND', 'OR',
+]);
+
+function renderHighlightedLine(line: string, idx: number) {
+  const trimmed = line.trimStart();
+  if (
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('--') ||
+    trimmed.startsWith('#')
+  ) {
+    return (
+      <div key={idx} className="text-[#64748B] italic">
+        {line || ' '}
+      </div>
+    );
+  }
+
+  // Safe token splitter (no raw HTML injection)
+  const parts = line.split(/(\s+|"[^"]*"|'[^']*'|[(){}[\],.;:=<>]+)/g);
+  return (
+    <div key={idx}>
+      {parts.map((part, pIdx) => {
+        if (!part) return null;
+        if (
+          (part.startsWith('"') && part.endsWith('"')) ||
+          (part.startsWith("'") && part.endsWith("'"))
+        ) {
+          return (
+            <span key={pIdx} className="text-[#0F766E]">
+              {part}
+            </span>
+          );
+        }
+        if (part.startsWith('@') && part.length > 1) {
+          return (
+            <span key={pIdx} className="text-[#B45309] font-medium">
+              {part}
+            </span>
+          );
+        }
+        if (KEYWORDS.has(part)) {
+          return (
+            <span key={pIdx} className="text-[#1D4ED8] font-semibold">
+              {part}
+            </span>
+          );
+        }
+        if (/^\d+(\.\d+)?(ms|s|m)?$/.test(part)) {
+          return (
+            <span key={pIdx} className="text-[#B45309]">
+              {part}
+            </span>
+          );
+        }
+        return <span key={pIdx}>{part}</span>;
+      })}
+    </div>
+  );
+}
+
 export function CodeSnippet({
   title,
   lang,
@@ -170,14 +238,37 @@ export function CodeSnippet({
   code: string;
   note?: string;
 }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
+
   return (
     <div className="rounded-lg border border-[#E2E6EC] bg-white overflow-hidden">
       <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E6EC] flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-[#0F172A] truncate">{title}</span>
-        <span className="font-mono text-[11px] text-[#64748B] shrink-0">{lang}</span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="font-mono text-[11px] text-[#64748B]">{lang}</span>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E6EC] bg-white hover:bg-[#F1F5F9] text-[11px] text-[#475569] hover:text-[#0F172A] cursor-pointer transition-colors"
+            aria-label="复制代码"
+          >
+            {copied ? <Check className="w-3 h-3 text-[#0F766E]" /> : <Copy className="w-3 h-3" />}
+            {copied ? '已复制' : '复制'}
+          </button>
+        </div>
       </div>
-      <pre className="p-4 text-[12px] leading-[1.65] font-mono text-[#1E293B] bg-[#0F172A]/[0.02] overflow-x-auto subtle-scroll">
-        <code>{code}</code>
+      <pre className="p-4 text-[12px] leading-[1.68] font-mono text-[#1E293B] bg-[#0F172A]/[0.02] overflow-x-auto subtle-scroll">
+        <code>{code.split('\n').map((line, i) => renderHighlightedLine(line, i))}</code>
       </pre>
       {note && (
         <div className="px-4 py-2.5 border-t border-[#E2E6EC] bg-[#F8FAFC]/60 text-xs text-[#475569] leading-relaxed">

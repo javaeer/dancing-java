@@ -9,6 +9,7 @@ import {
   Radar,
 } from 'lucide-react';
 import type { TopicId } from './Header';
+import { STUDY_TOPICS } from '../data/topics';
 
 type RoleFilter = 'all' | 'mid' | 'senior' | 'ai';
 
@@ -96,15 +97,15 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
   },
   {
     id: 'spring-security',
-    domain: 'Spring 核心坑、OAuth 2.1 与 API 安全',
+    domain: 'Spring 核心坑、OAuth 2.1 与 DDD 建模',
     tier: '核心必考',
-    jdRange: '超高频（业务安全硬门槛）',
+    jdRange: '超高频（业务安全 + 领域建模）',
     jdScore: 92,
-    coverageScore: 88,
-    depthScore: 85,
-    modules: 4,
+    coverageScore: 90,
+    depthScore: 88,
+    modules: 5,
     status: 'strong',
-    honestNote: '补齐三级缓存、Boot 3、@Transactional 7 大失效代理、HikariCP 与 PKCE/JWT 轮换；真实 CVE 渗透实验仍需离线环境。',
+    honestNote: '补齐三级缓存、Boot 3、@Transactional 7 大失效、SecurityFilterChain SVG、PKCE 截获攻防与 DDD 限界上下文建模；真实 CVE 渗透仍需离线环境。',
     roles: ['all', 'mid', 'senior', 'ai'],
     targetTopic: 'security',
     targetAnchor: 'sec-pkce',
@@ -115,59 +116,59 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
     tier: '核心必考',
     jdRange: '极高频（国内抽样 85%+）',
     jdScore: 90,
-    coverageScore: 92,
-    depthScore: 88,
+    coverageScore: 94,
+    depthScore: 90,
     modules: 3,
     status: 'strong',
-    honestNote: '覆盖跳表/rehash、穿透击穿雪崩、双写竞态、Redisson 看门狗时间轴与主从切换丢锁反例。',
+    honestNote: '覆盖跳表/rehash、穿透击穿雪崩、双写竞态，并新增可拖动 GC STW 暂停滑块与 Fencing Token 拦截时间轴。',
     roles: ['all', 'mid', 'senior', 'ai'],
     targetTopic: 'distlock',
     targetAnchor: 'dist-lock-timeline',
   },
   {
     id: 'juc-collections',
-    domain: 'Java 集合与 JUC 并发编程',
+    domain: 'Java 集合、JUC 并发与现代 JDK 21–25',
     tier: '核心必考',
-    jdRange: '开场必考内功',
-    jdScore: 82,
-    coverageScore: 96,
-    depthScore: 94,
-    modules: 9,
+    jdRange: '开场必考内功 + 现代并发升级',
+    jdScore: 85,
+    coverageScore: 97,
+    depthScore: 95,
+    modules: 10,
     status: 'strong',
-    honestNote: '全站最深板块（HashMap 5 章、CHM、AQS、线程池、Mark Word、volatile、ThreadLocal），仍需避免在准备时过度偏科。',
+    honestNote: '集合与 JUC（HashMap 5 章、CHM、AQS、线程池、Mark Word、volatile、ThreadLocal）配合 v5 Java 21–25 结构化并发/ScopedValue/AOT 启动全线拉通。',
     roles: ['all', 'mid', 'senior'],
-    targetTopic: 'hashmap',
-    targetAnchor: 'structure',
+    targetTopic: 'javamodern',
+    targetAnchor: 'j21-scope',
   },
   {
     id: 'tcp-network',
     domain: 'TCP / HTTP/2 / TLS 1.3 网络地基',
     tier: '核心必考',
     jdRange: '高频（大厂网络必追问）',
-    jdScore: 80,
-    coverageScore: 84,
-    depthScore: 82,
+    jdScore: 82,
+    coverageScore: 88,
+    depthScore: 86,
     modules: 1,
     status: 'strong',
-    honestNote: 'v4 已上线三次握手/四次挥手/TIME_WAIT 状态机、拥塞控制与 TLS 1.3 1-RTT/HTTP/2 多路复用对比。',
+    honestNote: 'v5 已升级 SVG 垂直时序梯图、可调 ssthresh/丢包类型拥塞窗口 cwnd 曲线与 HTTP/1.1–3 队头阻塞对比图。',
     roles: ['all', 'mid', 'senior'],
     targetTopic: 'tcp',
     targetAnchor: 'tcp-handshake',
   },
   {
     id: 'olap-streaming',
-    domain: '实时数据 CDC / Kafka / Flink / ClickHouse',
+    domain: '存储引擎 LSM / Raft 共识 / 实时 OLAP',
     tier: '架构与差异化',
-    jdRange: '中高（中大型电商/风控/金融）',
-    jdScore: 76,
-    coverageScore: 80,
-    depthScore: 76,
-    modules: 2,
-    status: 'growing',
-    honestNote: '已覆盖 Kafka/RocketMQ 可靠性与 CDC → Flink Watermark → ClickHouse 链路；但仍缺少 Flink SQL 与真实背压压测。',
+    jdRange: '中高（中大型存储、分布式与风控）',
+    jdScore: 80,
+    coverageScore: 88,
+    depthScore: 85,
+    modules: 4,
+    status: 'strong',
+    honestNote: 'v5 补齐 LSM-Tree vs B+ 树三类放大权衡、Raft 5 节点选主与脑裂分区仿真，并升级 Flink Watermark 实时事件流注入；仍缺少真实背压压测。',
     roles: ['all', 'senior'],
-    targetTopic: 'olap',
-    targetAnchor: 'olap-pipeline',
+    targetTopic: 'raft',
+    targetAnchor: 'raft-sim',
   },
   {
     id: 'ha-sysdesign',
@@ -175,56 +176,56 @@ const JD_DOMAIN_GAPS: JdDomainGap[] = [
     tier: '架构与差异化',
     jdRange: '3–5 年+ 大厂分水岭',
     jdScore: 86,
-    coverageScore: 88,
-    depthScore: 84,
-    modules: 5,
+    coverageScore: 90,
+    depthScore: 86,
+    modules: 6,
     status: 'strong',
-    honestNote: 'v4 全面重写秒杀、多活、舱壁 BBR 与容量拐点曲线，并新增 IM/Feed/时间轮沙盘；实际容量仍依赖真实压测校准。',
+    honestNote: '覆盖秒杀、多活、舱壁 BBR、容量拐点曲线、IM/Feed/时间轮沙盘与 DDD 建模；实际容量仍依赖真实压测校准。',
     roles: ['all', 'senior'],
-    targetTopic: 'sysdesign',
-    targetAnchor: 'sd-im',
+    targetTopic: 'ddd',
+    targetAnchor: 'ddd-map',
   },
   {
     id: 'jvm-obs',
-    domain: 'JVM 回收与线上排障（Arthas / OTel）',
+    domain: 'Linux / 堆外内存 / JVM 与线上排障',
     tier: '中高级分水岭',
     jdRange: '高频（故障排查与 P99 治理）',
-    jdScore: 82,
-    coverageScore: 82,
-    depthScore: 78,
-    modules: 3,
+    jdScore: 84,
+    coverageScore: 88,
+    depthScore: 84,
+    modules: 4,
     status: 'growing',
-    honestNote: '覆盖类加载、三色标记与 OTel Trace 瀑布图/Arthas 定位；局限：纯前端无法执行真实 Heap Dump 解析或 JFR 录制。',
+    honestNote: 'v5 新增 Linux epoll LT/ET、PageCache 零拷贝与 RSS vs 堆外内存解剖；局限：纯前端仍无法解析真实二进制 Heap Dump 或录制 JFR。',
     roles: ['all', 'senior'],
-    targetTopic: 'obs',
-    targetAnchor: 'obs-trace',
+    targetTopic: 'linuxoffheap',
+    targetAnchor: 'linux-epoll',
   },
   {
     id: 'cloud-native',
-    domain: 'Docker / K8s 云原生与发布治理',
+    domain: 'Docker / K8s 云原生与 cgroup/金丝雀',
     tier: '中高级分水岭',
     jdRange: '中高（Docker 71.1% / K8s 28.5%）',
-    jdScore: 74,
-    coverageScore: 72,
-    depthScore: 68,
-    modules: 1,
-    status: 'caveat',
-    honestNote: '诚实提醒：目前仅 1 个模块覆盖探针与优雅停机防 502，缺少 HPA 弹性、Service Mesh/Envoy 与 GitOps 灰度发布。',
+    jdScore: 78,
+    coverageScore: 85,
+    depthScore: 82,
+    modules: 2,
+    status: 'growing',
+    honestNote: 'v5 新增 K8s cgroup 内存 OOMKilled 调优、HPA 弹性冷启动与金丝雀发布仿真；仍未包含 Service Mesh/Envoy 与 GitOps 控制器实操。',
     roles: ['all', 'mid', 'senior', 'ai'],
-    targetTopic: 'k8s',
-    targetAnchor: 'k8s-graceful',
+    targetTopic: 'k8sadv',
+    targetAnchor: 'k8s-cgroup',
   },
   {
     id: 'ai-eng',
     domain: 'AI 工程化（RAG / MCP / Agent 工作流）',
     tier: '2025–2026 新核心',
     jdRange: '增速最快（溢价核心项）',
-    jdScore: 78,
-    coverageScore: 84,
-    depthScore: 80,
+    jdScore: 80,
+    coverageScore: 86,
+    depthScore: 84,
     modules: 2,
     status: 'strong',
-    honestNote: 'v4 补齐 MCP 协议交互时序、Tool Calling 循环、Token 预算与 SSE 背压；评测指标与安全护栏仍在持续演进。',
+    honestNote: 'v5 升级 MCP Agent Plan → Guard → Tool → Retry/Cancel 闭环 SVG 与 Token 预算监控；离线评测集与红队护栏需结合真实业务建设。',
     roles: ['all', 'ai', 'senior'],
     targetTopic: 'mcp',
     targetAnchor: 'mcp-flow',
@@ -281,7 +282,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
   const filteredGaps = JD_DOMAIN_GAPS.filter((item) => item.roles.includes(roleFilter));
   const company = COMPANY_PROFILES.find((c) => c.id === selectedCompany) ?? COMPANY_PROFILES[0];
 
-  const totalStudyModules = 40;
+  const totalStudyModules = STUDY_TOPICS.length;
   const collectionJucModules = 9;
   const share = Math.round((collectionJucModules / totalStudyModules) * 100);
   const avgDepth = Math.round(
@@ -294,7 +295,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
       {/* Hero */}
       <section className="max-w-4xl">
         <div className="text-xs font-mono font-medium text-[#64748B] mb-2">
-          v4 诚实市场审计 · 区分「覆盖了名词」与「真正有深度」
+          v5 诚实市场审计 · 区分「覆盖了名词」与「真正有深度」
         </div>
         <h1 className="text-[clamp(1.65rem,3.4vw,2.85rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
           用 2025–2026 真实招聘标尺重新审计 Dancing Java
@@ -342,7 +343,7 @@ export function JdInsightsLab({ onNavigateTopic }: JdInsightsLabProps) {
           <div className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#B45309]">
             {caveatCount} 大域
           </div>
-          <div className="mt-1 text-[11px] text-[#64748B]">K8s Mesh / 真实排查 / 压测</div>
+          <div className="mt-1 text-[11px] text-[#64748B]">纯前端仍无法替代真实压测 / Heap Dump</div>
         </div>
         <div className="bg-white border border-[#E2E6EC] rounded-lg p-4">
           <div className="text-[11px] sm:text-xs text-[#64748B]">JDK 代际信号</div>

@@ -8,7 +8,7 @@ interface InterviewRoadmapProps {
 
 const VERSION_GROUPS: Array<{
   id: string;
-  version: 'v1' | 'v2' | 'v3' | 'v4';
+  version: 'v1' | 'v2' | 'v3' | 'v4' | 'v5';
   title: string;
   badge: string;
   badgeColor: string;
@@ -34,9 +34,9 @@ const VERSION_GROUPS: Array<{
     id: 'roadmap-v3',
     version: 'v3',
     title: '阶段 09–11 · 专家内核与高并发高可用（已全面深挖）',
-    badge: 'v3 · 10 专题',
+    badge: 'v3 · 9 专题',
     badgeColor: '#B45309',
-    desc: 'ES、分布式锁时间轴、MySQL 2PC/缓冲池、分库分表、百万秒杀、异地多活、舱壁 BBR、Dubbo SPI、可观测排障沙盘与容量拐点计算器。',
+    desc: 'ES、分布式锁时间轴与 GC STW 仿真、MySQL 2PC/缓冲池、分库分表、百万秒杀、异地多活、舱壁 BBR、Dubbo SPI、可观测排障沙盘与容量拐点计算器。',
   },
   {
     id: 'roadmap-v4',
@@ -44,7 +44,15 @@ const VERSION_GROUPS: Array<{
     title: '阶段 12 · 2025–2026 市场硬缺口补齐',
     badge: 'v4 · 8 专题',
     badgeColor: '#B91C1C',
-    desc: '直面此前盲区：PostgreSQL & pgvector、TCP/HTTP/2/TLS 1.3、Spring 事务与连接池坑、Security/OAuth 2.1、CDC/Flink/ClickHouse、IM/Feed/时间轮、MCP Agent 与模拟面试自测。',
+    desc: 'PostgreSQL & pgvector、TCP/HTTP/2/TLS 1.3 时序与拥塞曲线、Spring 事务与连接池坑、Security/OAuth 2.1 防劫持、CDC/Flink/ClickHouse 实时注入、IM/Feed/时间轮、MCP Agent 与 42 题模拟面试自测。',
+  },
+  {
+    id: 'roadmap-v5',
+    version: 'v5',
+    title: '阶段 13 · v5 市场底层与进阶补齐',
+    badge: 'v5 · 6 旗舰专题',
+    badgeColor: '#6D28D9',
+    desc: '直攻资深后端与架构深水区：K8s cgroup/HPA/金丝雀、Linux epoll/堆外内存 RSS 解剖、Raft 5 节点选主与分区恢复、LSM-Tree vs B+ 树放大权衡、DDD 限界上下文建模与 Java 21–25 结构化并发/AOT 启动。',
   },
 ];
 
@@ -55,24 +63,33 @@ export function InterviewRoadmap({ onNavigateTopic, completed = [] }: InterviewR
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
       <section className="max-w-4xl space-y-3">
         <div className="text-xs font-mono font-medium text-[#64748B]">
-          完整四代演进路线图 · {STUDY_TOPICS.length} 大专题 + 模拟面试自测
+          完整五代演进路线图 · {STUDY_TOPICS.length} 大专题 + 42 题模拟面试与口述自检
         </div>
         <h1 className="text-[clamp(1.65rem,3.4vw,2.85rem)] font-bold tracking-tight leading-[1.15] text-[#0F172A] [text-wrap:balance]">
           从「八股底层」到「真实市场全栈架构」
         </h1>
         <p className="text-[14.5px] sm:text-[15px] leading-[1.72] text-[#475569] max-w-[70ch]">
-          路线图现已同步全部 v1–v4 专题，并诚实标注每个专题的深度级别（<strong className="text-[#0F172A]">旗舰深挖</strong> vs <strong className="text-[#0F172A]">标准</strong>）。
+          路线图现已同步全部 v1–v5 专题，并诚实标注每个专题的深度级别（<strong className="text-[#0F172A]">旗舰深挖</strong> vs <strong className="text-[#0F172A]">标准实验</strong>）。
           当前已完成 <strong className="font-mono text-[#0F766E]">{doneCount}/{STUDY_TOPICS.length}</strong>。
         </p>
       </section>
 
       <div className="space-y-8">
         {VERSION_GROUPS.map((group) => {
-          const items = TOPICS.filter(
-            (t) =>
-              t.version === group.version &&
-              (group.version === 'v4' ? t.id !== 'home' && t.id !== 'roadmap' && t.id !== 'jd' : t.domain !== 'overview')
-          );
+          const items = TOPICS.filter((t) => {
+            if (group.version === 'v5') {
+              return t.version === 'v5' && t.domain !== 'overview';
+            }
+            if (group.version === 'v4') {
+              return t.version === 'v4' && t.id !== 'home' && t.id !== 'roadmap' && t.id !== 'jd';
+            }
+            return t.version === group.version && t.domain !== 'overview';
+          });
+
+          const groupBadge =
+            group.version === 'v5'
+              ? `v5 · ${items.length} 旗舰专题`
+              : `${group.version} · ${items.length} 专题`;
 
           return (
             <section
@@ -86,7 +103,7 @@ export function InterviewRoadmap({ onNavigateTopic, completed = [] }: InterviewR
                     className="text-xs font-mono font-semibold"
                     style={{ color: group.badgeColor }}
                   >
-                    {group.badge}
+                    {groupBadge}
                   </div>
                   <h2 className="text-base font-bold text-[#0F172A] mt-0.5">{group.title}</h2>
                   <p className="text-xs text-[#64748B] mt-1">{group.desc}</p>

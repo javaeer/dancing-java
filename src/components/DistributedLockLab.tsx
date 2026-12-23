@@ -14,31 +14,132 @@ export function DistributedLockLab() {
   const pager = useAutoStep(FAILOVER_TIMELINE.length, 2100);
   const st = FAILOVER_TIMELINE[pager.step];
 
+  // Interactive GC STW Pause vs Fencing Token simulator
+  const [gcPauseSec, setGcPauseSec] = useState(22);
+  const [useFencing, setUseFencing] = useState(true);
+  const lockTtl = 15;
+  const clientAStart = 2;
+  const clientAExpires = clientAStart + lockTtl; // 17s
+  const clientAStwEnd = 6 + gcPauseSec; // pauses at t=6s
+  const clientBStart = clientAExpires + 1; // 18s
+  const overlapDanger = clientAStwEnd > clientBStart;
+  const scaleX = (t: number) => 96 + (t / 48) * 560;
+
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
       <LabHero
         id="dist-lock-timeline"
-        eyebrow="v3 专家架构 · 分布式协调与锁"
-        title="Redisson 看门狗时间轴、主从丢锁反例与 AP vs CP 锁"
+        eyebrow="v5 深化图解 · 分布式协调与锁"
+        title="Redisson 看门狗时间轴、GC STW 丢锁仿真与 Fencing Token"
         description={
           <>
-            分布式锁面试的分水岭不是背 API，而是说清{' '}
-            <strong className="text-[#0F172A]">看门狗为什么是 TTL/3 续期</strong>、
-            <strong className="text-[#B91C1C]">Redis 主从切换如何丢锁</strong> 以及{' '}
-            <strong className="text-[#0F766E]">为什么 Fencing Token 才是终极一致性防线</strong>。
+            分布式锁面试的分水岭不是背 API，而是拖动 <strong className="text-[#0F172A]">GC STW 暂停滑块</strong> 看清锁过期瞬间，
+            理解 <strong className="text-[#B91C1C]">Redis 主从切换丢锁</strong> 以及{' '}
+            <strong className="text-[#0F766E]">Fencing Token 如何成为终极一致性防线</strong>。
           </>
         }
       />
 
-      {/* Interactive Timeline */}
+      {/* Interactive GC STW + Fencing Token Timeline SVG */}
+      <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 01 · 拖动 GC STW 暂停时长（0–40s），观察锁过期覆盖写与 Fencing Token 拦截</div>
+            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">假设锁 TTL = {lockTtl}s，Client A 在 t=6s 突然触发 Full GC 冻结</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUseFencing((v) => !v)}
+            className={`px-3 py-1.5 rounded border text-xs font-semibold cursor-pointer ${
+              useFencing ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]' : 'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C]'
+            }`}
+          >
+            {useFencing ? 'Fencing Token 防护：开启' : 'Fencing Token 防护：关闭（危险）'}
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-6 space-y-4">
+          <label className="bg-[#F8FAFC] border border-[#E2E6EC] rounded-lg p-3.5 text-xs space-y-1.5 block max-w-md">
+            <div className="flex justify-between">
+              <span className="font-semibold text-[#0F172A]">Client A GC STW 暂停时长</span>
+              <span className={`font-mono font-bold ${overlapDanger ? 'text-[#B91C1C]' : 'text-[#0F766E]'}`}>{gcPauseSec} 秒</span>
+            </div>
+            <input type="range" min={0} max={40} value={gcPauseSec} onChange={(e) => setGcPauseSec(Number(e.target.value))} className="w-full accent-[#1D4ED8]" />
+          </label>
+
+          <div className="overflow-x-auto subtle-scroll border border-[#E2E6EC] rounded-lg bg-[#FCFDFF] p-3">
+            <svg viewBox="0 0 680 184" className="w-full min-w-[540px] block" role="img" aria-label="GC STW 与 Fencing Token 时间轴仿真">
+              {/* Time ticks */}
+              {[0, 10, 20, 30, 40, 48].map((t) => (
+                <g key={t}>
+                  <line x1={scaleX(t)} y1="16" x2={scaleX(t)} y2="152" stroke="#F1F5F9" strokeWidth="1" />
+                  <text x={scaleX(t)} y="170" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="#64748B">{t}s</text>
+                </g>
+              ))}
+
+              {/* Row Labels */}
+              <text x="12" y="42" fontSize="11" fontWeight="700" fill="#0F172A">Client A</text>
+              <text x="12" y="92" fontSize="11" fontWeight="700" fill="#0F172A">Client B</text>
+              <text x="12" y="138" fontSize="11" fontWeight="700" fill="#0F172A">Storage</text>
+
+              {/* Lock TTL dashed vertical line */}
+              <line x1={scaleX(clientAExpires)} y1="18" x2={scaleX(clientAExpires)} y2="152" stroke="#B45309" strokeWidth="1.5" strokeDasharray="4 3" />
+              <text x={scaleX(clientAExpires)} y="13" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700" fill="#B45309">
+                A 锁过期 ({clientAExpires}s)
+              </text>
+
+              {/* Client A bar */}
+              <rect x={scaleX(clientAStart)} y="26" width={scaleX(6) - scaleX(clientAStart)} height="24" rx="4" fill="#DBEAFE" stroke="#1D4ED8" />
+              <text x={(scaleX(clientAStart) + scaleX(6)) / 2} y="42" textAnchor="middle" fontSize="9" fill="#1D4ED8" fontWeight="600">持锁 #33</text>
+
+              {gcPauseSec > 0 && (
+                <>
+                  <rect x={scaleX(6)} y="26" width={scaleX(clientAStwEnd) - scaleX(6)} height="24" rx="4" fill="#FEE2E2" stroke="#B91C1C" strokeDasharray="4 2" />
+                  <text x={(scaleX(6) + scaleX(clientAStwEnd)) / 2} y="42" textAnchor="middle" fontSize="9" fill="#B91C1C" fontWeight="700">GC STW ({gcPauseSec}s)</text>
+                </>
+              )}
+              <rect x={scaleX(clientAStwEnd)} y="26" width={Math.max(46, scaleX(clientAStwEnd + 4) - scaleX(clientAStwEnd))} height="24" rx="4" fill={overlapDanger ? '#FEF3C7' : '#CCFBF1'} stroke={overlapDanger ? '#B45309' : '#0F766E'} />
+              <text x={scaleX(clientAStwEnd) + 24} y="42" textAnchor="middle" fontSize="9" fontWeight="700" fill={overlapDanger ? '#B45309' : '#0F766E'}>
+                写 #33
+              </text>
+
+              {/* Client B bar (only acquires after A expires) */}
+              {overlapDanger && (
+                <>
+                  <rect x={scaleX(clientBStart)} y="76" width={scaleX(clientBStart + 10) - scaleX(clientBStart)} height="24" rx="4" fill="#CCFBF1" stroke="#0F766E" />
+                  <text x={scaleX(clientBStart + 5)} y="92" textAnchor="middle" fontSize="9.5" fill="#0F766E" fontWeight="700">抢锁成功 · 写 token=#34</text>
+                </>
+              )}
+
+              {/* Storage outcome */}
+              {overlapDanger ? (
+                <>
+                  <rect x={scaleX(clientBStart)} y="122" width="110" height="24" rx="4" fill="#CCFBF1" stroke="#0F766E" />
+                  <text x={scaleX(clientBStart) + 55} y="138" textAnchor="middle" fontSize="9.5" fill="#0F766E" fontWeight="600">接受 #34 (max=34)</text>
+
+                  <rect x={scaleX(clientAStwEnd)} y="122" width="128" height="24" rx="4" fill={useFencing ? '#EFF6FF' : '#FEF2F2'} stroke={useFencing ? '#1D4ED8' : '#B91C1C'} strokeWidth="1.6" />
+                  <text x={scaleX(clientAStwEnd) + 64} y="138" textAnchor="middle" fontSize="9.5" fontWeight="700" fill={useFencing ? '#1D4ED8' : '#B91C1C'}>
+                    {useFencing ? '拒绝过期 #33 ✓' : '⚠ 脏覆盖 B 的写入!'}
+                  </text>
+                </>
+              ) : (
+                <text x="120" y="138" fontSize="10.5" fill="#0F766E" fontWeight="600">
+                  ✓ Client A 在锁过期前恢复并完成写入（当前未触发并发重叠）
+                </text>
+              )}
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive Failover Stepper */}
       <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
         <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
-          <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 01 · 逐步回放 Redisson 续期与主从切换丢锁事故</div>
+          <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 02 · 逐步回放 Redisson 续期与主从切换丢锁事故</div>
           <h2 className="text-base font-bold text-[#0F172A] mt-0.5">{st.t} — {st.state}</h2>
         </div>
 
         <div className="p-4 sm:p-6 space-y-5 canvas-grid">
-          {/* Timeline dots */}
           <div className="grid grid-cols-5 gap-2">
             {FAILOVER_TIMELINE.map((item, idx) => (
               <button

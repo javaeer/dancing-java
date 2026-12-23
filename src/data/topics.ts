@@ -24,18 +24,22 @@ export type TopicId =
   | 'classloader'
   | 'jvm'
   | 'tcp'
-  // middleware (10)
+  | 'linuxoffheap'
+  | 'javamodern'
+  // middleware (12)
   | 'mysql'
   | 'mvcc'
   | 'mysqlengine'
   | 'postgres'
+  | 'lsmtree'
+  | 'raft'
   | 'sharding'
   | 'redis'
   | 'rediscache'
   | 'es'
   | 'mq'
   | 'olap'
-  // distributed (7)
+  // distributed (8)
   | 'spring'
   | 'springpitfalls'
   | 'security'
@@ -43,6 +47,7 @@ export type TopicId =
   | 'distlock'
   | 'disttx'
   | 'ext'
+  | 'ddd'
   // ha (6)
   | 'seckill'
   | 'multiregion'
@@ -50,8 +55,9 @@ export type TopicId =
   | 'sysdesign'
   | 'obs'
   | 'capacity'
-  // cloud (4)
+  // cloud (5)
   | 'k8s'
+  | 'k8sadv'
   | 'netty'
   | 'ai'
   | 'mcp';
@@ -74,7 +80,7 @@ export interface TopicMeta {
   keywords: string[];
   depth: DepthTier;
   readMinutes: number;
-  version: 'v1' | 'v2' | 'v3' | 'v4';
+  version: 'v1' | 'v2' | 'v3' | 'v4' | 'v5';
   tracks: CareerTrack[];
   anchors: NavAnchor[];
 }
@@ -95,11 +101,11 @@ export const TOPICS: TopicMeta[] = [
     domain: 'overview',
     label: '全站总览',
     shortLabel: '总览',
-    subtitle: '40 个交互专题 · 6 大能力域 · 按岗位阶段推荐路径',
+    subtitle: '45 个交互专题 · 6 大能力域 · 按岗位阶段推荐路径',
     keywords: ['首页', '地图', '总览', '导航', 'home'],
     depth: 'meta',
     readMinutes: 3,
-    version: 'v4',
+    version: 'v5',
     tracks: ['mid', 'senior', 'architect', 'ai'],
     anchors: [
       { href: '#hub-hero', label: '全站概览' },
@@ -111,16 +117,18 @@ export const TOPICS: TopicMeta[] = [
     id: 'roadmap',
     domain: 'overview',
     label: '面试路线图',
-    subtitle: 'v1 经典 · v2 工程 · v3 专家 · v4 市场补齐全索引',
+    subtitle: 'v1 经典 · v2 工程 · v3 专家 · v4 缺口 · v5 底层进阶',
     keywords: ['路线图', '面试', '清单', 'roadmap'],
     depth: 'meta',
     readMinutes: 5,
-    version: 'v4',
+    version: 'v5',
     tracks: ['mid', 'senior', 'architect', 'ai'],
     anchors: [
       { href: '#roadmap', label: 'v1 经典路线' },
       { href: '#roadmap-v2', label: 'v2 JD 工程' },
-      { href: '#roadmap-v3', label: 'v3/v4 专家与新缺口' },
+      { href: '#roadmap-v3', label: 'v3 专家内核' },
+      { href: '#roadmap-v4', label: 'v4 市场缺口' },
+      { href: '#roadmap-v5', label: 'v5 底层与进阶' },
     ],
   },
   {
@@ -320,7 +328,38 @@ export const TOPICS: TopicMeta[] = [
     tracks: ['mid', 'senior', 'architect'],
     anchors: [
       { href: '#tcp-handshake', label: '握手与挥手状态机' },
+      { href: '#tcp-cwnd', label: '拥塞窗口 cwnd 曲线' },
       { href: '#tcp-tls-http2', label: 'TLS 1.3 与 HTTP/2' },
+    ],
+  },
+  {
+    id: 'linuxoffheap',
+    domain: 'core',
+    label: 'Linux 与堆外内存排查',
+    subtitle: 'epoll LT/ET · PageCache · RSS vs DirectBuffer',
+    keywords: ['linux', 'epoll', 'pagecache', '堆外内存', 'directbuffer', 'metaspace', 'rss', 'oomkilled'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v5',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#linux-epoll', label: 'epoll 与零拷贝' },
+      { href: '#jvm-offheap', label: 'RSS 与堆外内存解剖' },
+    ],
+  },
+  {
+    id: 'javamodern',
+    domain: 'core',
+    label: 'Java 21–25 现代并发与启动',
+    subtitle: 'StructuredTaskScope · ScopedValue · CDS / AOT',
+    keywords: ['java21', 'java25', 'structuredtaskscope', 'scopedvalue', 'graalvm', 'aot', 'cds', '虚拟线程'],
+    depth: 'flagship',
+    readMinutes: 16,
+    version: 'v5',
+    tracks: ['senior', 'architect', 'ai'],
+    anchors: [
+      { href: '#j21-scope', label: '结构化并发取消树' },
+      { href: '#j21-aot', label: 'ScopedValue 与 AOT 启动' },
     ],
   },
 
@@ -383,6 +422,36 @@ export const TOPICS: TopicMeta[] = [
     anchors: [
       { href: '#pg-mvcc', label: 'MVCC & VACUUM 对比' },
       { href: '#pg-hnsw', label: 'pgvector HNSW 索引' },
+    ],
+  },
+  {
+    id: 'lsmtree',
+    domain: 'middleware',
+    label: 'LSM-Tree vs B+ 树',
+    subtitle: 'MemTable · WAL · SSTable Compaction · 布隆剪枝',
+    keywords: ['lsm', 'rocksdb', 'sstable', 'memtable', 'compaction', '写入放大', 'cassandra', 'tikv'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v5',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#lsm-engine', label: '写入与合并仿真' },
+      { href: '#lsm-compare', label: '三类放大权衡对比' },
+    ],
+  },
+  {
+    id: 'raft',
+    domain: 'middleware',
+    label: 'Raft 共识算法',
+    subtitle: 'Term 选主 · 日志复制 · 多数派防脑裂分区恢复',
+    keywords: ['raft', '共识', '选主', 'etcd', 'kraft', 'tikv', '脑裂', 'quorum'],
+    depth: 'flagship',
+    readMinutes: 20,
+    version: 'v5',
+    tracks: ['senior', 'architect'],
+    anchors: [
+      { href: '#raft-sim', label: '5 节点选主与分区' },
+      { href: '#raft-log', label: '日志复制与安全约束' },
     ],
   },
   {
@@ -581,6 +650,21 @@ export const TOPICS: TopicMeta[] = [
       { href: '#ext-hash', label: '一致性哈希环' },
     ],
   },
+  {
+    id: 'ddd',
+    domain: 'distributed',
+    label: 'DDD 领域驱动建模',
+    subtitle: '限界上下文 · 聚合根不变量 · ACL 防腐层 · 领域事件',
+    keywords: ['ddd', '限界上下文', '聚合根', '防腐层', 'acl', '领域事件', '清结算', '建模'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v5',
+    tracks: ['architect', 'senior'],
+    anchors: [
+      { href: '#ddd-map', label: '电商上下文映射图' },
+      { href: '#ddd-agg', label: '聚合根与事件边界' },
+    ],
+  },
 
   // HA (6)
   {
@@ -689,6 +773,21 @@ export const TOPICS: TopicMeta[] = [
     anchors: [
       { href: '#k8s-graceful', label: '优雅停机与 502' },
       { href: '#k8s-probes', label: '健康探针分工' },
+    ],
+  },
+  {
+    id: 'k8sadv',
+    domain: 'cloud',
+    label: 'K8s 进阶与 cgroup 调优',
+    subtitle: 'HPA 弹性冷启动 · 金丝雀切流 · MaxRAMPercentage',
+    keywords: ['k8s', 'hpa', 'cgroup', 'oomkilled', 'maxrampercentage', '金丝雀', '蓝绿', 'mesh'],
+    depth: 'flagship',
+    readMinutes: 18,
+    version: 'v5',
+    tracks: ['senior', 'architect', 'ai'],
+    anchors: [
+      { href: '#k8s-cgroup', label: 'cgroup 与 JVM 内存' },
+      { href: '#k8s-canary', label: '金丝雀与 HPA 扩缩' },
     ],
   },
   {

@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { CodeSnippet, FollowUpPanel, LabHero, StepController, useAutoStep } from './lab/LabKit';
 
 const MCP_STEPS = [
-  { who: 'Host App → MCP Client', title: '1. 连接发现与能力握手（initialize / tools/list）', payload: '{"jsonrpc":"2.0","method":"tools/list","id":1}', desc: 'Spring AI 应用启动时通过 Streamable HTTP / stdio 向 MCP Server 拉取可用工具的 JSON Schema 描述（含参数类型与用途说明）。' },
-  { who: 'User Prompt → LLM', title: '2. 注入工具 Schema 与系统约束', payload: 'messages: [system, user("查订单 9021 物流")] + tools: [get_order_shipping]', desc: 'LLM 并不直接连你的数据库！它只根据语义判断“我需要调用 get_order_shipping(orderId=9021)”。' },
-  { who: 'LLM → Host App', title: '3. 输出结构化 tool_call 指令（暂停生成）', payload: '{"tool":"get_order_shipping","args":{"orderId":"9021"}}', desc: '模型停止吐字，返回结构化调用请求；此时必须在 Host 侧校验权限、租户隔离与参数合法性（绝不能盲信模型入参！）。' },
-  { who: 'MCP Client → MCP Server', title: '4. 安全执行业务 RPC / 只读 SQL 查询', payload: '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"get_order_shipping"}}', desc: 'MCP Server 携带真实登录态校验“9021 是否属于当前用户”，执行只读查询并返回精简 JSON 结果（避免把 50KB 脏字段塞爆上下文）。' },
-  { who: 'Host → LLM → SSE Stream', title: '5. 回填工具结果并流式输出最终答案', payload: 'role: "tool", content: "{status: 派送中, eta: 今日 18:00}"', desc: '模型消费真实事实数据，通过 SSE 逐 Token 流畅返回给前端用户，附带引用来源与取消中断信号（Cancellation）。' },
+  { who: 'Host App → MCP Client', title: '1. 连接发现与能力握手（initialize / tools/list）', payload: '{"jsonrpc":"2.0","method":"tools/list","id":1}', desc: 'Spring AI 应用启动时通过 Streamable HTTP / stdio 向 MCP Server 拉取可用工具的 JSON Schema 描述（含参数类型与用途说明）。', activeNode: 'host' },
+  { who: 'User Prompt → LLM', title: '2. 规划与注入工具 Schema', payload: 'messages: [system, user("查订单 9021 物流")] + tools: [get_order_shipping]', desc: 'LLM 并不直接连你的数据库！它只根据语义判断“我需要调用 get_order_shipping(orderId=9021)”。', activeNode: 'plan' },
+  { who: 'LLM → Host Auth Guard', title: '3. 权限护栏校验与参数消毒', payload: '{"tool":"get_order_shipping","args":{"orderId":"9021"}}', desc: '模型输出结构化 tool_call；Host 必须校验租户隔离、白名单、参数类型与写操作人工审批（绝不盲信模型入参！）。', activeNode: 'guard' },
+  { who: 'MCP Client → MCP Server', title: '4. 安全执行 RPC / 超时重试', payload: '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"get_order_shipping"}}', desc: 'MCP Server 携带真实登录态校验“9021 是否属于当前用户”，执行只读查询并返回精简 JSON 结果（带幂等超时重试）。', activeNode: 'tool' },
+  { who: 'Host → LLM → SSE Stream', title: '5. 回填结果、流式输出与中断信号', payload: 'role: "tool", content: "{status: 派送中, eta: 今日 18:00}"', desc: '模型消费真实事实数据，通过 SSE 逐 Token 流式输出；前端点击“停止生成”时向下游透传 Cancellation。', activeNode: 'sse' },
 ];
 
 export function McpAgentLab() {
   const pager = useAutoStep(MCP_STEPS.length, 2100);
   const st = MCP_STEPS[pager.step];
+  const [simulateError, setSimulateError] = useState(false);
 
   const [systemTokens, setSystemTokens] = useState(800);
   const [toolSchemaTokens, setToolSchemaTokens] = useState(1800);
@@ -25,48 +26,117 @@ export function McpAgentLab() {
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
       <LabHero
         id="mcp-flow"
-        eyebrow="v4 市场硬缺口补齐 · 2025–2026 AI 后端前沿"
-        title="MCP 协议交互时序、Tool Calling 护栏与 Token 预算控制"
+        eyebrow="v5 深化图解 · 2025–2026 AI 后端前沿"
+        title="MCP Agent 执行环路 SVG、权限护栏/中断与 Token 预算控制"
         description={
           <>
             纯 RAG 只能“查文档”，现代 Java 企业后端正全面演进到 <strong className="text-[#0F172A]">Spring AI + MCP（Model Context Protocol）</strong> 编排工具调用与 Agent 工作流。
-            逐步拆解协议交互闭环，并实时监控上下文窗口膨胀与成本失控风险。
+            逐步拆解 Plan → Guard → Tool Call → Retry/Cancel 闭环，并实时模拟上下文窗口膨胀。
           </>
         }
       />
 
-      {/* Lab 1: MCP Sequence */}
+      {/* Lab 1: Animated Agent Execution Loop SVG */}
       <section className="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
-        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC]">
-          <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 01 · MCP JSON-RPC 工具调用闭环</div>
-          <h2 className="text-base font-bold text-[#0F172A] mt-0.5">{st.title}</h2>
+        <div className="px-4 sm:px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-mono text-[#1D4ED8] font-medium">实验 01 · MCP JSON-RPC Agent 执行闭环与异常重试</div>
+            <h2 className="text-base font-bold text-[#0F172A] mt-0.5">{st.title}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSimulateError((v) => !v)}
+            className={`px-3 py-1.5 rounded border text-xs font-semibold cursor-pointer ${
+              simulateError ? 'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C]' : 'border-[#CBD5E1] bg-white text-[#475569]'
+            }`}
+          >
+            {simulateError ? '恢复正常调用分支' : '模拟：工具超时 / 错误回灌'}
+          </button>
         </div>
 
         <div className="p-4 sm:p-6 space-y-5 canvas-grid">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-center">
-            {[
-              { name: 'LLM 模型服务', sub: '决策调用工具 & 汇总答案', active: pager.step === 1 || pager.step === 2 || pager.step === 4 },
-              { name: 'Spring AI Host + Client', sub: '鉴权 · 预算 · 编排 · SSE', active: pager.step === 0 || pager.step === 2 || pager.step === 4 },
-              { name: 'MCP Server (业务工具)', sub: '标准化 Schema + 租户校验', active: pager.step === 0 || pager.step === 3 },
-            ].map((node) => (
-              <div
-                key={node.name}
-                className={`p-4 rounded-lg border-2 transition-colors ${
-                  node.active ? 'bg-[#EFF6FF] border-[#1D4ED8]' : 'bg-white border-[#E2E6EC]'
-                }`}
-              >
-                <div className="font-bold text-[#0F172A]">{node.name}</div>
-                <div className="text-[11px] font-mono text-[#64748B] mt-0.5">{node.sub}</div>
-              </div>
-            ))}
+          <div className="overflow-x-auto subtle-scroll">
+            <svg viewBox="0 0 760 198" className="w-full min-w-[580px] block" role="img" aria-label="MCP Agent 执行环路图">
+              <defs>
+                <marker id="mcpBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1D4ED8" />
+                </marker>
+                <marker id="mcpRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#B91C1C" />
+                </marker>
+                <marker id="mcpTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E" />
+                </marker>
+              </defs>
+
+              {[
+                { id: 'host', x: 16, y: 24, w: 128, h: 64, title: '1. Host / Client', sub: 'tools/list 握手' },
+                { id: 'plan', x: 168, y: 24, w: 128, h: 64, title: '2. LLM Plan', sub: '选择 tool_call' },
+                { id: 'guard', x: 320, y: 24, w: 128, h: 64, title: '3. Auth Guard', sub: '租户/审批/消毒' },
+                { id: 'tool', x: 472, y: 24, w: 128, h: 64, title: '4. MCP Server', sub: '只读 RPC 执行' },
+                { id: 'sse', x: 624, y: 24, w: 120, h: 64, title: '5. SSE Stream', sub: '输出 + Cancel' },
+              ].map((n, idx) => {
+                const active = st.activeNode === n.id;
+                return (
+                  <g key={n.id} onClick={() => pager.setStep(idx)} className="cursor-pointer">
+                    <rect
+                      x={n.x}
+                      y={n.y}
+                      width={n.w}
+                      height={n.h}
+                      rx="8"
+                      fill={active ? '#EFF6FF' : '#FFFFFF'}
+                      stroke={active ? '#1D4ED8' : '#CBD5E1'}
+                      strokeWidth={active ? 2.2 : 1.2}
+                    />
+                    <text x={n.x + n.w / 2} y={n.y + 28} textAnchor="middle" fontSize="11.5" fontWeight="700" fill={active ? '#1D4ED8' : '#0F172A'}>
+                      {n.title}
+                    </text>
+                    <text x={n.x + n.w / 2} y={n.y + 47} textAnchor="middle" fontSize="10" fill="#475569">
+                      {n.sub}
+                    </text>
+                    {idx < 4 && (
+                      <line x1={n.x + n.w} y1="56" x2={n.x + n.w + 20} y2="56" stroke="#1D4ED8" strokeWidth="1.8" markerEnd="url(#mcpBlue)" />
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Feedback loop: retry/error */}
+              <path
+                d="M 536 88 L 536 138 L 232 138 L 232 92"
+                fill="none"
+                stroke={simulateError ? '#B91C1C' : '#0F766E'}
+                strokeWidth={simulateError ? 2.4 : 1.6}
+                strokeDasharray={simulateError ? '6 4' : undefined}
+                markerEnd={simulateError ? 'url(#mcpRed)' : 'url(#mcpTeal)'}
+              />
+              <rect x="278" y="122" width="212" height="30" rx="6" fill={simulateError ? '#FEF2F2' : '#F0FDFA'} stroke={simulateError ? '#B91C1C' : '#0F766E'} />
+              <text x="384" y="141" textAnchor="middle" fontSize="10" fontWeight="600" fill={simulateError ? '#B91C1C' : '#0F766E'}>
+                {simulateError ? '⚠ Timeout/5xx → 结构化错误回灌 LLM 重试 (≤2次)' : 'Tool Result 回填上下文继续推理'}
+              </text>
+
+              {/* SSE Cancel rail */}
+              <path d="M 684 88 L 684 172 L 80 172 L 80 92" fill="none" stroke="#64748B" strokeWidth="1.3" strokeDasharray="4 4" markerEnd="url(#mcpBlue)" />
+              <rect x="268" y="159" width="232" height="22" rx="4" fill="#F8FAFC" stroke="#CBD5E1" />
+              <text x="384" y="174" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="#475569">
+                用户点击停止 → AbortController / Cancellation 透传
+              </text>
+            </svg>
           </div>
 
           <div className="bg-white border border-[#E2E6EC] rounded-lg p-4 space-y-2 text-xs">
             <div className="font-mono font-semibold text-[#1D4ED8]">{st.who}</div>
             <pre className="p-3 rounded bg-[#F8FAFC] border border-[#E2E6EC] font-mono text-[11px] text-[#0F172A] overflow-x-auto subtle-scroll">
-              {st.payload}
+              {simulateError
+                ? '{"jsonrpc":"2.0","error":{"code":-32001,"message":"shipping-rpc timeout after 1500ms, retryable=true"}}'
+                : st.payload}
             </pre>
-            <p className="text-[#334155] leading-relaxed">{st.desc}</p>
+            <p className="text-[#334155] leading-relaxed">
+              {simulateError
+                ? '生产中工具失败不能直接抛出 500 炸毁对话，也不能无限重试烧干 Token：应返回结构化 isError=true 提示模型降级回复或携带退避上限（maxIterations=5）终止。'
+                : st.desc}
+            </p>
           </div>
         </div>
 
@@ -97,7 +167,6 @@ export function McpAgentLab() {
         </div>
 
         <div className="p-4 sm:p-6 space-y-5">
-          {/* Stacked bar */}
           <div className="h-5 w-full bg-[#F1F5F9] rounded-full overflow-hidden flex">
             <div style={{ width: `${Math.min(100, (systemTokens / budget) * 100)}%` }} className="bg-[#475569] h-full" title="System" />
             <div style={{ width: `${Math.min(100, (toolSchemaTokens / budget) * 100)}%` }} className="bg-[#B45309] h-full" title="Tool Schemas" />

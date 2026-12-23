@@ -3,58 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Circle } from 'lucide-react';
 import { Header } from './components/Header';
 import { CommandSearch } from './components/CommandSearch';
 import { HomeHub } from './components/HomeHub';
-import { HashMapStage } from './components/HashMapStage';
-import { PerturbationLab } from './components/PerturbationLab';
-import { ResizeAnimator } from './components/ResizeAnimator';
-import { PowerOfTwoProof } from './components/PowerOfTwoProof';
-import { EqualityContractLab } from './components/EqualityContractLab';
-import { SourceReference } from './components/SourceReference';
-import { ConcurrentHashMapLab } from './components/ConcurrentHashMapLab';
-import { LinkedHashMapLab } from './components/LinkedHashMapLab';
-import { ThreadPoolLab } from './components/ThreadPoolLab';
-import { AqsLockLab } from './components/AqsLockLab';
-import { SynchronizedLab } from './components/SynchronizedLab';
-import { VolatileJmmLab } from './components/VolatileJmmLab';
-import { ThreadLocalLab } from './components/ThreadLocalLab';
-import { MysqlBPlusLab } from './components/MysqlBPlusLab';
-import { RedisInternalsLab } from './components/RedisInternalsLab';
-import { JvmGcTriColorLab } from './components/JvmGcTriColorLab';
-import { TreeMapRBTreeLab } from './components/TreeMapRBTreeLab';
-import { ClassLoaderLab } from './components/ClassLoaderLab';
-import { InterviewRoadmap } from './components/InterviewRoadmap';
-import { JdInsightsLab } from './components/JdInsightsLab';
-import { MysqlMvccLab } from './components/MysqlMvccLab';
-import { RedisCacheLab } from './components/RedisCacheLab';
-import { SpringIocLab } from './components/SpringIocLab';
-import { MqReliabilityLab } from './components/MqReliabilityLab';
-import { DistributedTxLab } from './components/DistributedTxLab';
-import { MicroserviceGovLab } from './components/MicroserviceGovLab';
-import { K8sGracefulLab } from './components/K8sGracefulLab';
-import { NettyVirtualThreadLab } from './components/NettyVirtualThreadLab';
-import { SpringAiRagLab } from './components/SpringAiRagLab';
-import { EsInternalsLab } from './components/EsInternalsLab';
-import { DistributedLockLab } from './components/DistributedLockLab';
-import { MysqlEngineLab } from './components/MysqlEngineLab';
-import { ShardingLab } from './components/ShardingLab';
-import { SeckillArchLab } from './components/SeckillArchLab';
-import { MultiRegionArchLab } from './components/MultiRegionArchLab';
-import { ResilienceLab } from './components/ResilienceLab';
-import { ExtensibilityLab } from './components/ExtensibilityLab';
-import { ObservabilityLab } from './components/ObservabilityLab';
-import { CapacityPlannerLab } from './components/CapacityPlannerLab';
-import { PostgresPgVectorLab } from './components/PostgresPgVectorLab';
-import { SpringSecurityOAuthLab } from './components/SpringSecurityOAuthLab';
-import { TcpHttpTlsLab } from './components/TcpHttpTlsLab';
-import { SpringPitfallsLab } from './components/SpringPitfallsLab';
-import { McpAgentLab } from './components/McpAgentLab';
-import { RealtimeOlapLab } from './components/RealtimeOlapLab';
-import { SystemDesignSandboxLab } from './components/SystemDesignSandboxLab';
-import { MockInterviewLab } from './components/MockInterviewLab';
+import { FloatingTopicToc, ReadingProgressBar } from './components/ReadingProgress';
 import {
   DOMAINS,
   TOPICS,
@@ -75,6 +29,67 @@ import {
   type PutStep,
 } from './lib/hashmapSim';
 
+// Route-level lazy chunks for fast initial & mobile load
+const HashMapStage = lazy(() => import('./components/HashMapStage').then((m) => ({ default: m.HashMapStage })));
+const PerturbationLab = lazy(() => import('./components/PerturbationLab').then((m) => ({ default: m.PerturbationLab })));
+const ResizeAnimator = lazy(() => import('./components/ResizeAnimator').then((m) => ({ default: m.ResizeAnimator })));
+const PowerOfTwoProof = lazy(() => import('./components/PowerOfTwoProof').then((m) => ({ default: m.PowerOfTwoProof })));
+const EqualityContractLab = lazy(() => import('./components/EqualityContractLab').then((m) => ({ default: m.EqualityContractLab })));
+const SourceReference = lazy(() => import('./components/SourceReference').then((m) => ({ default: m.SourceReference })));
+
+const ConcurrentHashMapLab = lazy(() => import('./components/ConcurrentHashMapLab').then((m) => ({ default: m.ConcurrentHashMapLab })));
+const LinkedHashMapLab = lazy(() => import('./components/LinkedHashMapLab').then((m) => ({ default: m.LinkedHashMapLab })));
+const ThreadPoolLab = lazy(() => import('./components/ThreadPoolLab').then((m) => ({ default: m.ThreadPoolLab })));
+const AqsLockLab = lazy(() => import('./components/AqsLockLab').then((m) => ({ default: m.AqsLockLab })));
+const SynchronizedLab = lazy(() => import('./components/SynchronizedLab').then((m) => ({ default: m.SynchronizedLab })));
+const VolatileJmmLab = lazy(() => import('./components/VolatileJmmLab').then((m) => ({ default: m.VolatileJmmLab })));
+const ThreadLocalLab = lazy(() => import('./components/ThreadLocalLab').then((m) => ({ default: m.ThreadLocalLab })));
+const ClassLoaderLab = lazy(() => import('./components/ClassLoaderLab').then((m) => ({ default: m.ClassLoaderLab })));
+const JvmGcTriColorLab = lazy(() => import('./components/JvmGcTriColorLab').then((m) => ({ default: m.JvmGcTriColorLab })));
+const TreeMapRBTreeLab = lazy(() => import('./components/TreeMapRBTreeLab').then((m) => ({ default: m.TreeMapRBTreeLab })));
+const TcpHttpTlsLab = lazy(() => import('./components/TcpHttpTlsLab').then((m) => ({ default: m.TcpHttpTlsLab })));
+const LinuxJvmOffheapLab = lazy(() => import('./components/LinuxJvmOffheapLab').then((m) => ({ default: m.LinuxJvmOffheapLab })));
+const JavaModernLab = lazy(() => import('./components/JavaModernLab').then((m) => ({ default: m.JavaModernLab })));
+
+const MysqlBPlusLab = lazy(() => import('./components/MysqlBPlusLab').then((m) => ({ default: m.MysqlBPlusLab })));
+const MysqlMvccLab = lazy(() => import('./components/MysqlMvccLab').then((m) => ({ default: m.MysqlMvccLab })));
+const MysqlEngineLab = lazy(() => import('./components/MysqlEngineLab').then((m) => ({ default: m.MysqlEngineLab })));
+const PostgresPgVectorLab = lazy(() => import('./components/PostgresPgVectorLab').then((m) => ({ default: m.PostgresPgVectorLab })));
+const LsmTreeLab = lazy(() => import('./components/LsmTreeLab').then((m) => ({ default: m.LsmTreeLab })));
+const RaftConsensusLab = lazy(() => import('./components/RaftConsensusLab').then((m) => ({ default: m.RaftConsensusLab })));
+const ShardingLab = lazy(() => import('./components/ShardingLab').then((m) => ({ default: m.ShardingLab })));
+const RedisInternalsLab = lazy(() => import('./components/RedisInternalsLab').then((m) => ({ default: m.RedisInternalsLab })));
+const RedisCacheLab = lazy(() => import('./components/RedisCacheLab').then((m) => ({ default: m.RedisCacheLab })));
+const EsInternalsLab = lazy(() => import('./components/EsInternalsLab').then((m) => ({ default: m.EsInternalsLab })));
+const MqReliabilityLab = lazy(() => import('./components/MqReliabilityLab').then((m) => ({ default: m.MqReliabilityLab })));
+const RealtimeOlapLab = lazy(() => import('./components/RealtimeOlapLab').then((m) => ({ default: m.RealtimeOlapLab })));
+
+const SpringIocLab = lazy(() => import('./components/SpringIocLab').then((m) => ({ default: m.SpringIocLab })));
+const SpringPitfallsLab = lazy(() => import('./components/SpringPitfallsLab').then((m) => ({ default: m.SpringPitfallsLab })));
+const SpringSecurityOAuthLab = lazy(() => import('./components/SpringSecurityOAuthLab').then((m) => ({ default: m.SpringSecurityOAuthLab })));
+const MicroserviceGovLab = lazy(() => import('./components/MicroserviceGovLab').then((m) => ({ default: m.MicroserviceGovLab })));
+const DistributedLockLab = lazy(() => import('./components/DistributedLockLab').then((m) => ({ default: m.DistributedLockLab })));
+const DistributedTxLab = lazy(() => import('./components/DistributedTxLab').then((m) => ({ default: m.DistributedTxLab })));
+const ExtensibilityLab = lazy(() => import('./components/ExtensibilityLab').then((m) => ({ default: m.ExtensibilityLab })));
+const DddModelingLab = lazy(() => import('./components/DddModelingLab').then((m) => ({ default: m.DddModelingLab })));
+
+const SeckillArchLab = lazy(() => import('./components/SeckillArchLab').then((m) => ({ default: m.SeckillArchLab })));
+const MultiRegionArchLab = lazy(() => import('./components/MultiRegionArchLab').then((m) => ({ default: m.MultiRegionArchLab })));
+const ResilienceLab = lazy(() => import('./components/ResilienceLab').then((m) => ({ default: m.ResilienceLab })));
+const SystemDesignSandboxLab = lazy(() => import('./components/SystemDesignSandboxLab').then((m) => ({ default: m.SystemDesignSandboxLab })));
+const ObservabilityLab = lazy(() => import('./components/ObservabilityLab').then((m) => ({ default: m.ObservabilityLab })));
+const CapacityPlannerLab = lazy(() => import('./components/CapacityPlannerLab').then((m) => ({ default: m.CapacityPlannerLab })));
+
+const K8sGracefulLab = lazy(() => import('./components/K8sGracefulLab').then((m) => ({ default: m.K8sGracefulLab })));
+const K8sAdvancedLab = lazy(() => import('./components/K8sAdvancedLab').then((m) => ({ default: m.K8sAdvancedLab })));
+const NettyVirtualThreadLab = lazy(() => import('./components/NettyVirtualThreadLab').then((m) => ({ default: m.NettyVirtualThreadLab })));
+const SpringAiRagLab = lazy(() => import('./components/SpringAiRagLab').then((m) => ({ default: m.SpringAiRagLab })));
+const McpAgentLab = lazy(() => import('./components/McpAgentLab').then((m) => ({ default: m.McpAgentLab })));
+
+const InterviewRoadmap = lazy(() => import('./components/InterviewRoadmap').then((m) => ({ default: m.InterviewRoadmap })));
+const JdInsightsLab = lazy(() => import('./components/JdInsightsLab').then((m) => ({ default: m.JdInsightsLab })));
+const MockInterviewLab = lazy(() => import('./components/MockInterviewLab').then((m) => ({ default: m.MockInterviewLab })));
+
 function parseHashRoute(): { topic: TopicId; anchor?: string } {
   if (typeof window === 'undefined') return { topic: 'home' };
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
@@ -84,6 +99,25 @@ function parseHashRoute(): { topic: TopicId; anchor?: string } {
     return { topic: topicPart, anchor: anchorPart || undefined };
   }
   return { topic: 'home' };
+}
+
+function scrollToAnchorWithRetry(anchor: string, behavior: ScrollBehavior = 'smooth', retries = 18) {
+  const el = document.getElementById(anchor);
+  if (el) {
+    el.scrollIntoView({ behavior, block: 'start' });
+    return;
+  }
+  if (retries <= 0) return;
+  window.setTimeout(() => scrollToAnchorWithRetry(anchor, behavior, retries - 1), 60);
+}
+
+function LabLoadingFallback() {
+  return (
+    <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-16 flex flex-col items-center justify-center gap-3 text-xs text-[#64748B]">
+      <div className="w-6 h-6 rounded-full border-2 border-[#E2E6EC] border-t-[#1D4ED8] animate-spin" />
+      <span className="font-mono">正在按需加载交互实验模块...</span>
+    </div>
+  );
 }
 
 export default function App() {
@@ -113,10 +147,7 @@ export default function App() {
       const { topic, anchor } = parseHashRoute();
       setActiveTopic(topic);
       if (anchor) {
-        window.setTimeout(() => {
-          const el = document.getElementById(anchor);
-          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 60);
+        scrollToAnchorWithRetry(anchor, 'smooth');
       } else {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -125,14 +156,11 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Scroll to initial anchor if page loaded with a deep link like #pg/pg-hnsw
+  // Scroll to initial anchor if page loaded with a deep link like #raft/raft-sim
   useEffect(() => {
     const initial = parseHashRoute();
     if (initial.anchor) {
-      window.setTimeout(() => {
-        const el = document.getElementById(initial.anchor!);
-        el?.scrollIntoView({ behavior: 'auto', block: 'start' });
-      }, 100);
+      scrollToAnchorWithRetry(initial.anchor, 'auto');
     }
   }, []);
 
@@ -160,11 +188,7 @@ export default function App() {
       );
     }
     if (anchor) {
-      window.setTimeout(() => {
-        const el = document.getElementById(anchor);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        else window.scrollTo({ top: 0, behavior: 'smooth' });
-      }, 60);
+      scrollToAnchorWithRetry(anchor, 'smooth');
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -336,6 +360,8 @@ export default function App() {
 
   return (
     <div id="top" className="min-h-screen bg-[#F7F8FA] text-[#0F172A] flex flex-col">
+      <ReadingProgressBar />
+
       <Header
         activeTopic={activeTopic}
         onSelectTopic={navigateTopic}
@@ -353,7 +379,11 @@ export default function App() {
         completed={progress.completed}
       />
 
-      {/* Secondary Sub-Topic Strip (visible when inside a domain with multiple topics) */}
+      {activeMeta && activeMeta.domain !== 'overview' && (
+        <FloatingTopicToc anchors={activeMeta.anchors} />
+      )}
+
+      {/* Secondary Sub-Topic Strip */}
       <div className="bg-white border-b border-[#E2E6EC]">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto subtle-scroll" role="tablist" aria-label="当前域专题切换">
           {domainTopics.map((topic) => {
@@ -425,7 +455,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1">
-        {activeTopic === 'home' && (
+        {activeTopic === 'home' ? (
           <HomeHub
             onSelectTopic={navigateTopic}
             onOpenSearch={() => setSearchOpen(true)}
@@ -433,127 +463,135 @@ export default function App() {
             bookmarks={progress.bookmarks}
             lastTopic={progress.lastTopic}
           />
+        ) : (
+          <Suspense fallback={<LabLoadingFallback />}>
+            {activeTopic === 'roadmap' && (
+              <InterviewRoadmap onNavigateTopic={navigateTopic} completed={progress.completed} />
+            )}
+
+            {activeTopic === 'jd' && <JdInsightsLab onNavigateTopic={navigateTopic} />}
+
+            {activeTopic === 'quiz' && (
+              <MockInterviewLab
+                onNavigateTopic={(tid) => navigateTopic(tid)}
+                wrongQuestions={progress.wrongQuestions}
+                solvedQuestions={progress.solvedQuestions}
+                onRecordAnswer={recordQuizAnswer}
+                onClearMistakes={clearMistakes}
+              />
+            )}
+
+            {activeTopic === 'hashmap' && (
+              <>
+                <HashMapStage
+                  mapState={mapState}
+                  activeTrace={activeTrace}
+                  traceIndex={traceIndex}
+                  isPlaying={isPlaying}
+                  onPut={handlePut}
+                  onTriggerCollision={handleTriggerCollision}
+                  onTriggerResize={handleTriggerResize}
+                  onReset={handleReset}
+                  onChangeLoadFactor={handleChangeLoadFactor}
+                  onStepPrev={() => {
+                    setIsPlaying(false);
+                    setTraceIndex((i) => Math.max(0, i - 1));
+                  }}
+                  onStepNext={() => {
+                    if (!activeTrace) return;
+                    setIsPlaying(false);
+                    setTraceIndex((i) => {
+                      const n = Math.min(activeTrace.length - 1, i + 1);
+                      if (n === activeTrace.length - 1 && pendingFinalRef.current) {
+                        setMapState(pendingFinalRef.current);
+                        pendingFinalRef.current = null;
+                      }
+                      return n;
+                    });
+                  }}
+                  onTogglePlay={() => {
+                    if (!activeTrace) return;
+                    if (traceIndex >= activeTrace.length - 1) {
+                      setTraceIndex(0);
+                      setIsPlaying(true);
+                    } else {
+                      setIsPlaying((p) => !p);
+                    }
+                  }}
+                  onSkipToEnd={() => {
+                    if (!activeTrace) return;
+                    setIsPlaying(false);
+                    setTraceIndex(activeTrace.length - 1);
+                    if (pendingFinalRef.current) {
+                      setMapState(pendingFinalRef.current);
+                      pendingFinalRef.current = null;
+                    }
+                  }}
+                  onSendToResize={() => {
+                    const current = pendingFinalRef.current ?? mapState;
+                    setResizeSource(cloneMapState(current));
+                    document.getElementById('resize')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  onSelectInspectKey={setInspectKey}
+                />
+                <PerturbationLab externalKey={inspectKey} />
+                <ResizeAnimator sourceMap={resizeSource} />
+                <PowerOfTwoProof />
+                <EqualityContractLab />
+                <SourceReference />
+              </>
+            )}
+
+            {activeTopic === 'concurrent' && <ConcurrentHashMapLab />}
+            {activeTopic === 'linked' && <LinkedHashMapLab />}
+            {activeTopic === 'treemap' && <TreeMapRBTreeLab />}
+            {activeTopic === 'threadpool' && <ThreadPoolLab />}
+            {activeTopic === 'aqs' && <AqsLockLab />}
+            {activeTopic === 'sync' && <SynchronizedLab />}
+            {activeTopic === 'volatile' && <VolatileJmmLab />}
+            {activeTopic === 'threadlocal' && <ThreadLocalLab />}
+            {activeTopic === 'classloader' && <ClassLoaderLab />}
+            {activeTopic === 'jvm' && <JvmGcTriColorLab />}
+            {activeTopic === 'tcp' && <TcpHttpTlsLab />}
+            {activeTopic === 'linuxoffheap' && <LinuxJvmOffheapLab />}
+            {activeTopic === 'javamodern' && <JavaModernLab />}
+
+            {activeTopic === 'mysql' && <MysqlBPlusLab />}
+            {activeTopic === 'mvcc' && <MysqlMvccLab />}
+            {activeTopic === 'mysqlengine' && <MysqlEngineLab />}
+            {activeTopic === 'postgres' && <PostgresPgVectorLab />}
+            {activeTopic === 'lsmtree' && <LsmTreeLab />}
+            {activeTopic === 'raft' && <RaftConsensusLab />}
+            {activeTopic === 'sharding' && <ShardingLab />}
+            {activeTopic === 'redis' && <RedisInternalsLab />}
+            {activeTopic === 'rediscache' && <RedisCacheLab />}
+            {activeTopic === 'es' && <EsInternalsLab />}
+            {activeTopic === 'mq' && <MqReliabilityLab />}
+            {activeTopic === 'olap' && <RealtimeOlapLab />}
+
+            {activeTopic === 'spring' && <SpringIocLab />}
+            {activeTopic === 'springpitfalls' && <SpringPitfallsLab />}
+            {activeTopic === 'security' && <SpringSecurityOAuthLab />}
+            {activeTopic === 'gov' && <MicroserviceGovLab />}
+            {activeTopic === 'distlock' && <DistributedLockLab />}
+            {activeTopic === 'disttx' && <DistributedTxLab />}
+            {activeTopic === 'ext' && <ExtensibilityLab />}
+            {activeTopic === 'ddd' && <DddModelingLab />}
+
+            {activeTopic === 'seckill' && <SeckillArchLab />}
+            {activeTopic === 'multiregion' && <MultiRegionArchLab />}
+            {activeTopic === 'resilience' && <ResilienceLab />}
+            {activeTopic === 'sysdesign' && <SystemDesignSandboxLab />}
+            {activeTopic === 'obs' && <ObservabilityLab />}
+            {activeTopic === 'capacity' && <CapacityPlannerLab />}
+
+            {activeTopic === 'k8s' && <K8sGracefulLab />}
+            {activeTopic === 'k8sadv' && <K8sAdvancedLab />}
+            {activeTopic === 'netty' && <NettyVirtualThreadLab />}
+            {activeTopic === 'ai' && <SpringAiRagLab />}
+            {activeTopic === 'mcp' && <McpAgentLab />}
+          </Suspense>
         )}
-
-        {activeTopic === 'roadmap' && (
-          <InterviewRoadmap onNavigateTopic={navigateTopic} completed={progress.completed} />
-        )}
-
-        {activeTopic === 'jd' && <JdInsightsLab onNavigateTopic={navigateTopic} />}
-
-        {activeTopic === 'quiz' && (
-          <MockInterviewLab
-            onNavigateTopic={(tid) => navigateTopic(tid)}
-            wrongQuestions={progress.wrongQuestions}
-            solvedQuestions={progress.solvedQuestions}
-            onRecordAnswer={recordQuizAnswer}
-            onClearMistakes={clearMistakes}
-          />
-        )}
-
-        {activeTopic === 'hashmap' && (
-          <>
-            <HashMapStage
-              mapState={mapState}
-              activeTrace={activeTrace}
-              traceIndex={traceIndex}
-              isPlaying={isPlaying}
-              onPut={handlePut}
-              onTriggerCollision={handleTriggerCollision}
-              onTriggerResize={handleTriggerResize}
-              onReset={handleReset}
-              onChangeLoadFactor={handleChangeLoadFactor}
-              onStepPrev={() => {
-                setIsPlaying(false);
-                setTraceIndex((i) => Math.max(0, i - 1));
-              }}
-              onStepNext={() => {
-                if (!activeTrace) return;
-                setIsPlaying(false);
-                setTraceIndex((i) => {
-                  const n = Math.min(activeTrace.length - 1, i + 1);
-                  if (n === activeTrace.length - 1 && pendingFinalRef.current) {
-                    setMapState(pendingFinalRef.current);
-                    pendingFinalRef.current = null;
-                  }
-                  return n;
-                });
-              }}
-              onTogglePlay={() => {
-                if (!activeTrace) return;
-                if (traceIndex >= activeTrace.length - 1) {
-                  setTraceIndex(0);
-                  setIsPlaying(true);
-                } else {
-                  setIsPlaying((p) => !p);
-                }
-              }}
-              onSkipToEnd={() => {
-                if (!activeTrace) return;
-                setIsPlaying(false);
-                setTraceIndex(activeTrace.length - 1);
-                if (pendingFinalRef.current) {
-                  setMapState(pendingFinalRef.current);
-                  pendingFinalRef.current = null;
-                }
-              }}
-              onSendToResize={() => {
-                const current = pendingFinalRef.current ?? mapState;
-                setResizeSource(cloneMapState(current));
-                document.getElementById('resize')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              onSelectInspectKey={setInspectKey}
-            />
-            <PerturbationLab externalKey={inspectKey} />
-            <ResizeAnimator sourceMap={resizeSource} />
-            <PowerOfTwoProof />
-            <EqualityContractLab />
-            <SourceReference />
-          </>
-        )}
-
-        {activeTopic === 'concurrent' && <ConcurrentHashMapLab />}
-        {activeTopic === 'linked' && <LinkedHashMapLab />}
-        {activeTopic === 'treemap' && <TreeMapRBTreeLab />}
-        {activeTopic === 'threadpool' && <ThreadPoolLab />}
-        {activeTopic === 'aqs' && <AqsLockLab />}
-        {activeTopic === 'sync' && <SynchronizedLab />}
-        {activeTopic === 'volatile' && <VolatileJmmLab />}
-        {activeTopic === 'threadlocal' && <ThreadLocalLab />}
-        {activeTopic === 'classloader' && <ClassLoaderLab />}
-        {activeTopic === 'jvm' && <JvmGcTriColorLab />}
-        {activeTopic === 'tcp' && <TcpHttpTlsLab />}
-
-        {activeTopic === 'mysql' && <MysqlBPlusLab />}
-        {activeTopic === 'mvcc' && <MysqlMvccLab />}
-        {activeTopic === 'mysqlengine' && <MysqlEngineLab />}
-        {activeTopic === 'postgres' && <PostgresPgVectorLab />}
-        {activeTopic === 'sharding' && <ShardingLab />}
-        {activeTopic === 'redis' && <RedisInternalsLab />}
-        {activeTopic === 'rediscache' && <RedisCacheLab />}
-        {activeTopic === 'es' && <EsInternalsLab />}
-        {activeTopic === 'mq' && <MqReliabilityLab />}
-        {activeTopic === 'olap' && <RealtimeOlapLab />}
-
-        {activeTopic === 'spring' && <SpringIocLab />}
-        {activeTopic === 'springpitfalls' && <SpringPitfallsLab />}
-        {activeTopic === 'security' && <SpringSecurityOAuthLab />}
-        {activeTopic === 'gov' && <MicroserviceGovLab />}
-        {activeTopic === 'distlock' && <DistributedLockLab />}
-        {activeTopic === 'disttx' && <DistributedTxLab />}
-        {activeTopic === 'ext' && <ExtensibilityLab />}
-
-        {activeTopic === 'seckill' && <SeckillArchLab />}
-        {activeTopic === 'multiregion' && <MultiRegionArchLab />}
-        {activeTopic === 'resilience' && <ResilienceLab />}
-        {activeTopic === 'sysdesign' && <SystemDesignSandboxLab />}
-        {activeTopic === 'obs' && <ObservabilityLab />}
-        {activeTopic === 'capacity' && <CapacityPlannerLab />}
-
-        {activeTopic === 'k8s' && <K8sGracefulLab />}
-        {activeTopic === 'netty' && <NettyVirtualThreadLab />}
-        {activeTopic === 'ai' && <SpringAiRagLab />}
-        {activeTopic === 'mcp' && <McpAgentLab />}
 
         {/* Prev / Next Topic Continuous Reading Bar */}
         {activeMeta && activeMeta.domain !== 'overview' && (
