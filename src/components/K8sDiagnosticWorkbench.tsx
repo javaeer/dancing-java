@@ -13,11 +13,14 @@ import {
   ChevronDown,
   Copy,
   Download,
+  FileDiff,
   FileUp,
   Info,
   RotateCcw,
+  ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  X,
 } from 'lucide-react';
 import { TOPIC_MAP, type TopicId } from '../data/topics';
 import {
@@ -27,6 +30,7 @@ import {
   type DiagnosticFinding,
   type DiagnosticSeverity,
 } from '../lib/k8sAnalyzer';
+import { applySelectedPatches, buildSanitizedSummary } from '../lib/k8sPatcher';
 import { DIAGNOSTIC_PRESETS } from '../lib/k8sPresets';
 
 interface K8sDiagnosticWorkbenchProps {
@@ -104,6 +108,10 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [exported, setExported] = useState(false);
+  const [selectedRuleIds, setSelectedRuleIds] = useState<Set<string>>(() => new Set());
+  const [showDiff, setShowDiff] = useState(false);
+  const [patchedSaved, setPatchedSaved] = useState(false);
+  const [summaryCopied, setSummaryCopied] = useState(false);
 
   const [debouncedYaml, setDebouncedYaml] = useState<string>(yamlText);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
@@ -128,6 +136,58 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
     if (sevFilter === 'all') return analysis.findings;
     return analysis.findings.filter((f) => f.severity === sevFilter);
   }, [analysis.findings, sevFilter]);
+
+  const uniqueRuleIds = useMemo(
+    () => Array.from(new Set(analysis.findings.map((f) => f.ruleId))),
+    [analysis.findings]
+  );
+
+  // Keep selectedRuleIds synced only with currently active findings (drop stale selections)
+  const effectiveSelectedIds = useMemo(() => {
+    const valid = new Set<string>();
+    for (const id of selectedRuleIds) {
+      if (uniqueRuleIds.includes(id)) valid.add(id);
+    }
+    return valid;
+  }, [selectedRuleIds, uniqueRuleIds]);
+
+  const patchOutcome = useMemo(() => {
+    if (!showDiff || effectiveSelectedIds.size === 0) return null;
+    return applySelectedPatches(debouncedYaml, analysis.findings, effectiveSelectedIds);
+  }, [showDiff, debouncedYaml, analysis.findings, effectiveSelectedIds]);
+
+  const toggleRuleSelected = (ruleId: string) => {
+    setSelectedRuleIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(ruleId)) next.delete(ruleId);
+      else next.add(ruleId);
+      return next;
+    });
+  };
+
+  const handleDownloadPatched = () => {
+    const outcome = applySelectedPatches(yamlText, analysis.findings, effectiveSelectedIds);
+    if (!outcome.appliedRuleIds.length) return;
+    const blob = new Blob([outcome.patchedYaml], { type: 'text/yaml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'patched-workload.yaml';
+    a.click();
+    URL.revokeObjectURL(url);
+    setPatchedSaved(true);
+    window.setTimeout(() => setPatchedSaved(false), 1600);
+  };
+
+  const handleCopySanitized = async () => {
+    try {
+      await navigator.clipboard.writeText(buildSanitizedSummary(analysis));
+      setSummaryCopied(true);
+      window.setTimeout(() => setSummaryCopied(false), 1600);
+    } catch {
+      setSummaryCopied(false);
+    }
+  };
 
   const lines = useMemo(() => yamlText.split('\n'), [yamlText]);
 
@@ -192,7 +252,7 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
   const primaryShutdown = analysis.shutdownBudgets[0] ?? null;
 
   return (
-    <section id="diagnostic-workbench" className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-8 space-y-5">
+    <div className="space-y-5">
       {/* Compact Header Strip */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1.5 max-w-3xl">
@@ -219,6 +279,15 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             外部停机参数
+          </button>
+          <button
+            type="button"
+            onClick={handleCopySanitized}
+            disabled={analysis.workloadCount === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] disabled:opacity-40 text-xs font-semibold text-[#334155] whitespace-nowrap cursor-pointer disabled:cursor-not-allowed transition-colors"
+          >
+            {summaryCopied ? <Check className="w-3.5 h-3.5 text-[#0F766E]" /> : <ShieldCheck className="w-3.5 h-3.5 text-[#0F766E]" />}
+            {summaryCopied ? '已复制脱敏摘要' : '复制脱敏摘要'}
           </button>
           <button
             type="button"
@@ -458,6 +527,48 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
             </div>
           </div>
 
+          {/* Multi-Fix Patch Action Bar */}
+          {uniqueRuleIds.length > 0 && (
+            <div className="px-4 py-2 bg-[#F8FAFC]/80 border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-2 text-[#475569]">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRuleIds(new Set(uniqueRuleIds))}
+                  className="text-[#1D4ED8] hover:underline font-medium cursor-pointer"
+                >
+                  全选规则 ({uniqueRuleIds.length})
+                </button>
+                <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedRuleIds(new Set());
+                    setShowDiff(false);
+                  }}
+                  className="hover:text-[#0F172A] cursor-pointer"
+                >
+                  清空勾选
+                </button>
+                {effectiveSelectedIds.size > 0 && (
+                  <span className="font-mono tabular-nums text-[#0F766E]">
+                    已选 {effectiveSelectedIds.size} 条
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={effectiveSelectedIds.size === 0}
+                  onClick={() => setShowDiff((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E2E6EC] bg-white hover:bg-[#EFF6FF] hover:border-[#BFDBFE] disabled:opacity-40 text-[#0F172A] font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+                >
+                  <FileDiff className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                  {showDiff ? '收起 Diff' : '生成 Diff 与补丁'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Parse Notices */}
           {analysis.notices.length > 0 && (
             <div className="divide-y divide-[#E2E6EC] border-b border-[#E2E6EC]">
@@ -625,37 +736,49 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
                 const open = selectedKey === key;
                 const meta = SEV_META[f.severity];
                 const relatedTopic = TOPIC_MAP[f.relatedTopicId];
+                  const checked = effectiveSelectedIds.has(f.ruleId);
                 return (
                   <div key={key} className="bg-white">
-                    <button
-                      type="button"
-                      onClick={() => jumpToLine(f.line, key)}
-                      className={`w-full text-left px-4 py-3 flex items-start justify-between gap-3 cursor-pointer transition-colors ${
+                    <div
+                      className={`px-4 py-3 flex items-start gap-2.5 transition-colors ${
                         open ? meta.rowBg : 'hover:bg-[#F8FAFC]'
                       }`}
                     >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
-                          <SeverityIcon severity={f.severity} />
-                          <span className={`font-semibold ${meta.textClass}`}>{meta.label}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{f.group}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">第 {f.line} 行</span>
-                        </div>
-                        <div className="text-[13px] font-semibold text-[#0F172A] leading-snug">
-                          {f.title}
-                        </div>
-                        <div className="text-[11px] text-[#64748B] truncate font-mono">
-                          {f.workloadName} — {f.evidence}
-                        </div>
-                      </div>
-                      <ChevronDown
-                        className={`w-4 h-4 text-[#64748B] shrink-0 mt-1 transition-transform ${
-                          open ? 'rotate-180 text-[#0F172A]' : ''
-                        }`}
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleRuleSelected(f.ruleId)}
+                        aria-label={`勾选自动修复规则 ${f.ruleId}`}
+                        className="mt-1.5 h-3.5 w-3.5 accent-[#1D4ED8] shrink-0 cursor-pointer"
                       />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => jumpToLine(f.line, key)}
+                        className="flex-1 text-left flex items-start justify-between gap-3 cursor-pointer min-w-0"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
+                            <SeverityIcon severity={f.severity} />
+                            <span className={`font-semibold ${meta.textClass}`}>{meta.label}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{f.group}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">第 {f.line} 行</span>
+                          </div>
+                          <div className="text-[13px] font-semibold text-[#0F172A] leading-snug">
+                            {f.title}
+                          </div>
+                          <div className="text-[11px] text-[#64748B] truncate font-mono">
+                            {f.workloadName} — {f.evidence}
+                          </div>
+                        </div>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#64748B] shrink-0 mt-1 transition-transform ${
+                            open ? 'rotate-180 text-[#0F172A]' : ''
+                          }`}
+                        />
+                      </button>
+                    </div>
 
                     {open && (
                       <div className="px-4 pb-4 pt-2 bg-[#F8FAFC]/70 border-t border-[#E2E6EC]/70 space-y-3 text-xs">
@@ -703,6 +826,79 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
           </div>
         </div>
       </div>
-    </section>
+
+      {/* Inline Unified Diff Preview Panel */}
+      {showDiff && patchOutcome && (
+        <div className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <FileDiff className="w-4 h-4 text-[#1D4ED8]" />
+              <span className="font-semibold text-[#0F172A]">Unified Diff 补丁预览</span>
+              <span className="font-mono tabular-nums text-[#0F766E]">+{patchOutcome.addedCount}</span>
+              <span className="font-mono tabular-nums text-[#B91C1C]">-{patchOutcome.removedCount}</span>
+              <span className="text-[#64748B]">
+                · 已应用 {patchOutcome.appliedRuleIds.length} 条规则（建议合并前执行 kubectl diff -f）
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CopyButton text={patchOutcome.patchedYaml} label="复制修复后 YAML" />
+              <button
+                type="button"
+                onClick={handleDownloadPatched}
+                disabled={patchOutcome.appliedRuleIds.length === 0}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-40 text-[11px] font-semibold text-white cursor-pointer transition-colors"
+              >
+                {patchedSaved ? <Check className="w-3 h-3" /> : <Download className="w-3 h-3" />}
+                {patchedSaved ? '已下载' : '下载 YAML'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDiff(false)}
+                aria-label="关闭 Diff 预览"
+                className="p-1 rounded hover:bg-[#E2E6EC]/70 text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          {patchOutcome.diff.length === 0 ? (
+            <div className="px-4 py-8 text-center text-xs text-[#64748B]">
+              所选规则在当前清单中未产生结构变更（可能存在 YAML 语法错误或规则仅需人工确认参数值）。
+            </div>
+          ) : (
+            <div className="max-h-[380px] overflow-auto subtle-scroll font-mono text-[11.5px] leading-[20px]">
+              {patchOutcome.diff.map((line, i) => (
+                <div
+                  key={i}
+                  className={`px-4 whitespace-pre ${
+                    line.type === 'add'
+                      ? 'bg-[#ECFDF5] text-[#065F46]'
+                      : line.type === 'remove'
+                        ? 'bg-[#FEF2F2] text-[#991B1B]'
+                        : 'text-[#475569]'
+                  }`}
+                >
+                  <span className="inline-block w-4 select-none opacity-60">
+                    {line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' '}
+                  </span>
+                  {line.text}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Honest Rule Provenance & CI Verification Note */}
+      <div className="text-[11.5px] text-[#64748B] flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>规则依据：Kubernetes / HotSpot / Spring Boot 官方语义推导，不展示虚构基准分。</span>
+        <span aria-hidden="true">·</span>
+        <span>CI 实证状态：B1–B5 容器验证工作流（verify-rules.yml）已就绪，待首次实跑归档。</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          本地 CLI：<code className="font-mono text-[#334155]">npm run check:k8s -- manifest.yaml --strict</code>
+        </span>
+      </div>
+    </div>
   );
 }

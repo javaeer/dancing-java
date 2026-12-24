@@ -7,6 +7,11 @@ import {
   parseMemoryToMi,
 } from '../src/lib/k8sAnalyzer';
 import { DIAGNOSTIC_PRESETS } from '../src/lib/k8sPresets';
+import {
+  applySelectedPatches,
+  buildSanitizedSummary,
+  computeUnifiedDiff,
+} from '../src/lib/k8sPatcher';
 
 describe('parseMemoryToMi', () => {
   it('parses binary and decimal Kubernetes memory quantities accurately', () => {
@@ -77,6 +82,25 @@ describe('K8s + JVM + Spring diagnostic rule engine', () => {
     expect(res.memoryBudgets[0].risk).toBe('missing');
   });
 
+  it('covers new StatefulSet, Spring Cloud Gateway, and OTel Collector presets (8 total)', () => {
+    expect(DIAGNOSTIC_PRESETS.length).toBe(8);
+    const sts = DIAGNOSTIC_PRESETS.find((p) => p.id === 'statefulset-db')!;
+    const stsIds = new Set(analyzeK8sYaml(sts.yaml).findings.map((f) => f.ruleId));
+    expect(stsIds.has('ha-replicas')).toBe(true);
+    expect(stsIds.has('mem-jvm-conflict')).toBe(true);
+
+    const scg = DIAGNOSTIC_PRESETS.find((p) => p.id === 'scg-gateway')!;
+    const scgIds = new Set(analyzeK8sYaml(scg.yaml).findings.map((f) => f.ruleId));
+    expect(scgIds.has('net-dns-ttl')).toBe(true);
+    expect(scgIds.has('probe-config')).toBe(true);
+
+    const otel = DIAGNOSTIC_PRESETS.find((p) => p.id === 'otel-collector')!;
+    const otelIds = new Set(analyzeK8sYaml(otel.yaml).findings.map((f) => f.ruleId));
+    expect(otelIds.has('sec-plain-secret')).toBe(true);
+    expect(otelIds.has('cfg-subpath')).toBe(true);
+    expect(otelIds.has('mem-limits')).toBe(true);
+  });
+
   it('recomputes shutdown budget dynamically when external Spring/pool override increases', () => {
     const clean = DIAGNOSTIC_PRESETS.find((p) => p.id === 'clean-baseline')!;
     const tight = analyzeK8sYaml(clean.yaml, { springGraceSec: 50, poolAwaitSec: 25 });
@@ -98,6 +122,34 @@ describe('K8s + JVM + Spring diagnostic rule engine', () => {
 
     const hugeRes = analyzeK8sYaml('a'.repeat(MAX_INPUT_BYTES + 10));
     expect(hugeRes.notices[0]?.level).toBe('error');
+  });
+
+  it('applies selected patches, computes Unified Diff, and resolves targeted rules on re-analysis', () => {
+    const preset = DIAGNOSTIC_PRESETS.find((p) => p.id === 'rolling-502')!;
+    const initial = analyzeK8sYaml(preset.yaml);
+    const allRuleIds = new Set(initial.findings.map((f) => f.ruleId));
+    const outcome = applySelectedPatches(preset.yaml, initial.findings, allRuleIds);
+
+    expect(outcome.appliedRuleIds.length).toBeGreaterThanOrEqual(6);
+    expect(outcome.addedCount).toBeGreaterThan(0);
+    expect(outcome.diff.some((d) => d.type === 'add')).toBe(true);
+    expect(outcome.patchedYaml).toContain('kind: PodDisruptionBudget');
+
+    const rechecked = analyzeK8sYaml(outcome.patchedYaml);
+    expect(rechecked.counts.critical).toBe(0);
+    expect(rechecked.counts.warn).toBe(0);
+
+    const sameDiff = computeUnifiedDiff('a\nb', 'a\nb');
+    expect(sameDiff.diff).toEqual([]);
+    expect(sameDiff.addedCount).toBe(0);
+  });
+
+  it('builds sanitized shareable summary without leaking plaintext secret values', () => {
+    const preset = DIAGNOSTIC_PRESETS.find((p) => p.id === 'subpath-secret')!;
+    const res = analyzeK8sYaml(preset.yaml);
+    const summary = buildSanitizedSummary(res);
+    expect(summary).toContain('sec-plain-secret');
+    expect(summary).not.toContain('demo-plain-value-replace-me');
   });
 
   it('exports readable Markdown report with findings and verify commands', () => {

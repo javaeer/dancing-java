@@ -14,7 +14,7 @@ import {
   type TopicId,
 } from '../data/topics';
 import { PRODUCTION_GUIDES } from '../data/productionGuides';
-import { K8sDiagnosticWorkbench } from './K8sDiagnosticWorkbench';
+import { DiagnosticHub } from './DiagnosticHub';
 
 type RefFilter = 'all' | 'prod' | 'todo' | 'bookmarked';
 
@@ -51,8 +51,8 @@ export function HomeHub({
 
   return (
     <div className="space-y-12 pb-16">
-      {/* Fold 1: Direct Diagnostic Workbench Entry */}
-      <K8sDiagnosticWorkbench onSelectTopic={onSelectTopic} />
+      {/* Fold 1: Direct Unified Diagnostic Workbench Entry */}
+      <DiagnosticHub onSelectTopic={onSelectTopic} />
 
       {/* Fold 2: Core Interactive Labs (Honest Tier: 14 True Simulations) */}
       <section id="hub-core-labs" className="max-w-[1360px] mx-auto px-4 sm:px-6 space-y-5 scroll-mt-20">
@@ -114,14 +114,14 @@ export function HomeHub({
           })}
         </div>
 
-        {/* Upcoming Tools Strip (Transparent Roadmap, No Fake Buttons) */}
+        {/* Live Toolbox & Evidence Strip */}
         <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
-          <span className="font-semibold text-[#0F172A]">后续诊断器规划：</span>
-          <span>MySQL EXPLAIN 执行计划诊断器（二期）</span>
+          <span className="font-semibold text-[#0F172A]">工程闭环：</span>
+          <span>三大诊断工具已全部纯前端上线</span>
           <span aria-hidden="true">·</span>
-          <span>jstack 线程栈死锁与阻塞分析器（三期）</span>
+          <span>本地 CLI：npm run check:k8s</span>
           <span aria-hidden="true">·</span>
-          <span>CI 实测基准自动化输出（见 docs/BENCHMARKS_PLAN.md）</span>
+          <span>B1–B5 容器实测工作流：verify-rules.yml（待首次实跑归档）</span>
         </div>
       </section>
 

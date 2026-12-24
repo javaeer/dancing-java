@@ -21,7 +21,7 @@ export default defineConfig(() => {
           id: base,
           name: 'Dancing Java · 交互式后端架构图解',
           short_name: 'DancingJava',
-          description: '51 大旗舰交互式可视化专题与 50 题面试自测，支持离线浏览与桌面安装。',
+          description: '纯前端本地运行的 K8s/JVM/Spring 生产配置体检器与 MySQL/jstack 诊断工具，配套 14 项核心原理实验与 51 篇工程速查附录。',
           lang: 'zh-CN',
           theme_color: '#0F172A',
           background_color: '#F7F8FA',
@@ -55,8 +55,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -72,7 +72,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

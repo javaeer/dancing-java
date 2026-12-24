@@ -36,6 +36,9 @@ jobs:
       - name: Content quality & anti-leak check
         run: npm run check:content
 
+      - name: K8s diagnostic CLI sanity check
+        run: npm run check:k8s -- examples/fixtures/clean-deployment.yaml --strict
+
       - name: Run unit tests (Vitest)
         run: npm test
 

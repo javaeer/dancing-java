@@ -1,0 +1,163 @@
+name: Verify Diagnostic Rules (B1-B5)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_kind:
+        description: "Run Kind cluster experiments (B3 ConfigMap subPath & B4 rolling probe smoke)"
+        required: false
+        default: true
+        type: boolean
+  schedule:
+    # Monthly evidence refresh (1st day of month, 03:00 UTC)
+    - cron: "0 3 1 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  docker-benchmarks:
+    name: B1 / B2 / B5 (Docker & OpenJDK 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare output directory
+        run: mkdir -p evidence
+
+      - name: B1 - Compare sh -c java vs exec java SIGTERM handling
+        run: |
+          set -euo pipefail
+          cat <<'EOF' > /tmp/SigDemo.java
+          public class SigDemo {
+            public static void main(String[] args) throws Exception {
+              Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                System.out.println("SHUTDOWN_HOOK_FIRED");
+              }));
+              System.out.println("PID=" + ProcessHandle.current().pid());
+              Thread.sleep(60000);
+            }
+          }
+          EOF
+          docker run --rm -v /tmp:/work eclipse-temurin:21-jdk-jammy javac /work/SigDemo.java
+
+          docker run -d --name b1-shell -v /tmp:/work eclipse-temurin:21-jre-jammy sh -c "java -cp /work SigDemo"
+          sleep 2
+          echo "=== B1: sh -c java ===" | tee evidence/b1-sigterm.txt
+          docker top b1-shell | tee -a evidence/b1-sigterm.txt
+          docker stop -t 5 b1-shell >/dev/null
+          echo "exit_code=$(docker inspect -f '{{.State.ExitCode}}' b1-shell)" | tee -a evidence/b1-sigterm.txt
+          docker logs b1-shell 2>&1 | tee -a evidence/b1-sigterm.txt
+          docker rm b1-shell >/dev/null
+
+          docker run -d --name b1-exec -v /tmp:/work eclipse-temurin:21-jre-jammy sh -c "exec java -cp /work SigDemo"
+          sleep 2
+          echo "" | tee -a evidence/b1-sigterm.txt
+          echo "=== B1: exec java ===" | tee -a evidence/b1-sigterm.txt
+          docker top b1-exec | tee -a evidence/b1-sigterm.txt
+          docker stop -t 5 b1-exec >/dev/null
+          echo "exit_code=$(docker inspect -f '{{.State.ExitCode}}' b1-exec)" | tee -a evidence/b1-sigterm.txt
+          docker logs b1-exec 2>&1 | tee -a evidence/b1-sigterm.txt
+          docker rm b1-exec >/dev/null
+
+      - name: B2 - Compare MaxHeapSize under --memory=2g
+        run: |
+          set -euo pipefail
+          echo "=== B2: Fixed -Xmx1800m ===" | tee evidence/b2-heap.txt
+          docker run --rm --memory=2g eclipse-temurin:21-jre-jammy \
+            java -Xms1800m -Xmx1800m -XX:+PrintFlagsFinal -version 2>&1 \
+            | grep -E 'MaxHeapSize|InitialHeapSize' | tee -a evidence/b2-heap.txt
+
+          echo "" | tee -a evidence/b2-heap.txt
+          echo "=== B2: -XX:MaxRAMPercentage=65.0 ===" | tee -a evidence/b2-heap.txt
+          docker run --rm --memory=2g eclipse-temurin:21-jre-jammy \
+            java -XX:MaxRAMPercentage=65.0 -XX:InitialRAMPercentage=65.0 -XX:+PrintFlagsFinal -version 2>&1 \
+            | grep -E 'MaxHeapSize|InitialHeapSize' | tee -a evidence/b2-heap.txt
+
+      - name: B5 - Compare base JRE 21 image sizes
+        run: |
+          set -euo pipefail
+          docker pull eclipse-temurin:21-jre-alpine >/dev/null
+          docker pull eclipse-temurin:21-jre-jammy >/dev/null
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' \
+            | grep 'eclipse-temurin:21-jre' | tee evidence/b5-image-sizes.txt
+
+      - name: Upload B1/B2/B5 raw evidence artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rule-evidence-docker
+          path: evidence/
+          retention-days: 90
+
+  kind-benchmarks:
+    name: B3 / B4 (Kind Smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ github.event_name == 'schedule' || inputs.run_kind != false }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare output directory
+        run: mkdir -p evidence
+
+      - name: Create Kind cluster
+        uses: helm/kind-action@v1.10.0
+        with:
+          cluster_name: dj-verify
+
+      - name: B3 - Verify ConfigMap subPath vs directory mount update visibility
+        run: |
+          set -euo pipefail
+          kubectl create configmap demo-cfg --from-literal=app.conf="version=1"
+          cat <<'EOF' | kubectl apply -f -
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: cm-mount-check
+          spec:
+            containers:
+              - name: busy
+                image: busybox:1.36
+                command: ["sh", "-c", "sleep 600"]
+                volumeMounts:
+                  - name: cfg
+                    mountPath: /dir-mount
+                  - name: cfg
+                    mountPath: /subpath/app.conf
+                    subPath: app.conf
+            volumes:
+              - name: cfg
+                configMap:
+                  name: demo-cfg
+          EOF
+          kubectl wait --for=condition=Ready pod/cm-mount-check --timeout=90s
+          echo "=== Before ConfigMap update ===" | tee evidence/b3-subpath.txt
+          echo "dir: $(kubectl exec cm-mount-check -- cat /dir-mount/app.conf)" | tee -a evidence/b3-subpath.txt
+          echo "subPath: $(kubectl exec cm-mount-check -- cat /subpath/app.conf)" | tee -a evidence/b3-subpath.txt
+
+          kubectl create configmap demo-cfg --from-literal=app.conf="version=2" --dry-run=client -o yaml | kubectl apply -f -
+          for i in $(seq 1 12); do
+            val=$(kubectl exec cm-mount-check -- cat /dir-mount/app.conf)
+            if [ "$val" = "version=2" ]; then break; fi
+            sleep 10
+          done
+          echo "=== After ConfigMap update ===" | tee -a evidence/b3-subpath.txt
+          echo "dir: $(kubectl exec cm-mount-check -- cat /dir-mount/app.conf)" | tee -a evidence/b3-subpath.txt
+          echo "subPath: $(kubectl exec cm-mount-check -- cat /subpath/app.conf)" | tee -a evidence/b3-subpath.txt
+
+      - name: B4 - Verify fixture applies cleanly in Kind dry-run
+        run: |
+          set -euo pipefail
+          kubectl apply --dry-run=server -f examples/fixtures/clean-deployment.yaml | tee evidence/b4-server-dryrun.txt
+
+      - name: Upload B3/B4 raw evidence artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rule-evidence-kind
+          path: evidence/
+          retention-days: 90

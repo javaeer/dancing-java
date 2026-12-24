@@ -2,7 +2,7 @@
   "name": "dancing-java",
   "private": true,
   "version": "8.0.0",
-  "description": "Dancing Java — 51 大旗舰交互式可视化专题，系统拆解 Java 后端核心原理、MySQL EXPLAIN/Online DDL、RPC/Protobuf、分布式 ID、事故排障与云原生/AI 网关评测。",
+  "description": "Dancing Java — 纯前端后端工程诊断工具箱（K8s/JVM/Spring 配置体检与 Diff 补丁、MySQL EXPLAIN 诊断、jstack 线程栈死锁分析），附 14 项核心交互实验与 51 篇工程速查附录。",
   "license": "Apache-2.0",
   "homepage": "https://javaeer.github.io/dancing-java/",
   "repository": {
@@ -32,6 +32,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "check:content": "tsx scripts/check-content.ts",
+    "check:k8s": "tsx scripts/dj-check.ts",
     "test": "vitest run"
   },
   "dependencies": {

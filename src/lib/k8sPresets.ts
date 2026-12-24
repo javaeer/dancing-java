@@ -187,6 +187,124 @@ spec:
             - containerPort: 8080`,
   },
   {
+    id: 'statefulset-db',
+    label: 'StatefulSet 单副本与无 PDB',
+    summary: '有序下线缺 preStop、缺 PDB 与镜像未锁版',
+    yaml: `apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: search-node
+  namespace: prod
+spec:
+  serviceName: search-node-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: search-node
+  template:
+    metadata:
+      labels:
+        app: search-node
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: registry.example.com/middleware/search-node:latest
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx1800m -Xms1800m"
+          resources:
+            requests:
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080`,
+  },
+  {
+    id: 'scg-gateway',
+    label: 'Spring Cloud Gateway',
+    summary: '缺 DNS TTL、缺启动探针、无节点打散',
+    yaml: `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: prod
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: gateway
+          image: registry.example.com/backend/api-gateway:3.1.0
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=65.0"
+          resources:
+            requests:
+              memory: 1Gi
+            limits:
+              memory: 1Gi
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 15"]
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080`,
+  },
+  {
+    id: 'otel-collector',
+    label: 'OTel Collector 网关',
+    summary: '明文 ES_API_KEY、root 运行与缺内存上限',
+    yaml: `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-gateway
+  namespace: observability
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: otel-gateway
+  template:
+    metadata:
+      labels:
+        app: otel-gateway
+    spec:
+      containers:
+        - name: collector
+          image: registry.example.com/obs/otel-collector:latest
+          env:
+            - name: ES_API_KEY
+              value: "demo-replace-with-secret-ref"
+          volumeMounts:
+            - name: otel-cfg
+              mountPath: /etc/otel/config.yaml
+              subPath: config.yaml
+      volumes:
+        - name: otel-cfg
+          configMap:
+            name: otel-gateway-config`,
+  },
+  {
     id: 'clean-baseline',
     label: '健康生产基线',
     summary: '全部严重与高危项清零的多文档参考',
