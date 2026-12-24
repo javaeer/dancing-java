@@ -1,0 +1,10 @@
+{
+  "upstreamTimeoutMs": 10000,
+  "gatewayTimeoutMs": 8000,
+  "gatewayRetries": 0,
+  "serviceReadTimeoutMs": 4000,
+  "serviceRetries": 1,
+  "jdbcSocketTimeoutMs": 2000,
+  "dbAcquireTimeoutMs": 1000,
+  "downstreamRetries": 0
+}

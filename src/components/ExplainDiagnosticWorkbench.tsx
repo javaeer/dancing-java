@@ -28,9 +28,13 @@ import {
   type ExplainFinding,
   type ExplainSeverity,
 } from '../lib/explainAnalyzer';
+import type { ExplainFacts, NodeReportSummary } from '../lib/preflightTypes';
 
 interface ExplainDiagnosticWorkbenchProps {
   onSelectTopic: (topicId: TopicId) => void;
+  value?: string;
+  onChange?: (val: string) => void;
+  onReport?: (summary: NodeReportSummary, facts: ExplainFacts | null) => void;
 }
 
 type SevFilter = 'all' | ExplainSeverity;
@@ -69,10 +73,20 @@ function CopyBtn({ text, label = '复制' }: { text: string; label?: string }) {
   );
 }
 
-export function ExplainDiagnosticWorkbench({ onSelectTopic }: ExplainDiagnosticWorkbenchProps) {
-  const [input, setInput] = useState(EXPLAIN_PRESETS[0].input);
-  const [debounced, setDebounced] = useState(EXPLAIN_PRESETS[0].input);
-  const [activePresetId, setActivePresetId] = useState(EXPLAIN_PRESETS[0].id);
+export function ExplainDiagnosticWorkbench({
+  onSelectTopic,
+  value,
+  onChange,
+  onReport,
+}: ExplainDiagnosticWorkbenchProps) {
+  const [localInput, setLocalInput] = useState(EXPLAIN_PRESETS[0].input);
+  const input = value !== undefined ? value : localInput;
+  const setInput = (next: string) => {
+    if (onChange) onChange(next);
+    else setLocalInput(next);
+  };
+  const [debounced, setDebounced] = useState(input);
+  const [activePresetId, setActivePresetId] = useState('');
   const [sevFilter, setSevFilter] = useState<SevFilter>('all');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -87,6 +101,59 @@ export function ExplainDiagnosticWorkbench({ onSelectTopic }: ExplainDiagnosticW
   }, [input]);
 
   const result = useMemo(() => analyzeExplain(debounced), [debounced]);
+
+  useEffect(() => {
+    if (!onReport) return;
+    const hasError = result.notices.some((n) => n.level === 'error');
+    if (result.rows.length === 0 && result.findings.length === 0 && !hasError) {
+      onReport(
+        {
+          nodeId: 'explain',
+          status: 'idle',
+          counts: { critical: 0, warn: 0, info: 0 },
+          passedRuleCount: 0,
+          totalRuleCount: result.totalRuleCount,
+          headline: '待载入 MySQL EXPLAIN 输出',
+          findings: [],
+          hasError: false,
+        },
+        null
+      );
+      return;
+    }
+    const status = hasError
+      ? 'error'
+      : result.counts.critical > 0 || result.counts.warn > 0
+        ? 'risk'
+        : 'pass';
+    onReport(
+      {
+        nodeId: 'explain',
+        status,
+        counts: result.counts,
+        passedRuleCount: result.passedRuleCount,
+        totalRuleCount: result.totalRuleCount,
+        headline: hasError
+          ? '执行计划解析失败'
+          : `${result.rows.length} 步 · 全扫 ${result.findings.filter((f) => f.ruleId === 'full-table-scan').length} · 覆盖 ${result.coveringCount}`,
+        findings: result.findings.map((f) => ({
+          ruleId: f.ruleId,
+          severity: f.severity,
+          group: f.group,
+          location: f.table,
+          title: f.title,
+        })),
+        hasError,
+      },
+      {
+        rowCount: result.rows.length,
+        fullScanCount: result.findings.filter((f) => f.ruleId === 'full-table-scan').length,
+        hasJoinBuffer: result.findings.some((f) => f.ruleId === 'join-buffer'),
+        coveringCount: result.coveringCount,
+        tableNames: Array.from(new Set(result.rows.map((r) => r.table))),
+      }
+    );
+  }, [result, onReport]);
 
   const filtered = useMemo(() => {
     if (sevFilter === 'all') return result.findings;

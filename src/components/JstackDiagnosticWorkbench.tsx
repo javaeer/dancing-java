@@ -26,9 +26,13 @@ import {
   type JstackSeverity,
   type ThreadState,
 } from '../lib/jstackAnalyzer';
+import type { JstackFacts, NodeReportSummary } from '../lib/preflightTypes';
 
 interface JstackDiagnosticWorkbenchProps {
   onSelectTopic: (topicId: TopicId) => void;
+  value?: string;
+  onChange?: (val: string) => void;
+  onReport?: (summary: NodeReportSummary, facts: JstackFacts | null) => void;
 }
 
 const STATE_BAR_META: Array<{ key: ThreadState; label: string; color: string; text: string }> = [
@@ -72,10 +76,20 @@ function CopyBtn({ text, label = '复制' }: { text: string; label?: string }) {
   );
 }
 
-export function JstackDiagnosticWorkbench({ onSelectTopic }: JstackDiagnosticWorkbenchProps) {
-  const [input, setInput] = useState(JSTACK_PRESETS[0].input);
-  const [debounced, setDebounced] = useState(JSTACK_PRESETS[0].input);
-  const [activePresetId, setActivePresetId] = useState(JSTACK_PRESETS[0].id);
+export function JstackDiagnosticWorkbench({
+  onSelectTopic,
+  value,
+  onChange,
+  onReport,
+}: JstackDiagnosticWorkbenchProps) {
+  const [localInput, setLocalInput] = useState(JSTACK_PRESETS[0].input);
+  const input = value !== undefined ? value : localInput;
+  const setInput = (next: string) => {
+    if (onChange) onChange(next);
+    else setLocalInput(next);
+  };
+  const [debounced, setDebounced] = useState(input);
+  const [activePresetId, setActivePresetId] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -88,6 +102,60 @@ export function JstackDiagnosticWorkbench({ onSelectTopic }: JstackDiagnosticWor
   }, [input]);
 
   const result = useMemo(() => analyzeJstack(debounced), [debounced]);
+
+  useEffect(() => {
+    if (!onReport) return;
+    const hasError = result.notices.some((n) => n.level === 'error');
+    if (result.totalThreads === 0 && !hasError) {
+      onReport(
+        {
+          nodeId: 'jstack',
+          status: 'idle',
+          counts: { critical: 0, warn: 0, info: 0 },
+          passedRuleCount: 0,
+          totalRuleCount: 5,
+          headline: '待载入 jstack 线程快照',
+          findings: [],
+          hasError: false,
+        },
+        null
+      );
+      return;
+    }
+    const status = hasError
+      ? 'error'
+      : result.counts.critical > 0 || result.counts.warn > 0
+        ? 'risk'
+        : 'pass';
+    const maxWaiters = result.lockHotspots[0]?.waiters.length ?? 0;
+    onReport(
+      {
+        nodeId: 'jstack',
+        status,
+        counts: result.counts,
+        passedRuleCount: Math.max(0, 5 - new Set(result.findings.map((f) => f.ruleId)).size),
+        totalRuleCount: 5,
+        headline: hasError
+          ? '线程快照超限'
+          : `${result.totalThreads} 线程 · 死锁 ${result.deadlocks.length} · BLOCKED ${result.stateCounts.BLOCKED}`,
+        findings: result.findings.map((f) => ({
+          ruleId: f.ruleId,
+          severity: f.severity,
+          group: f.group,
+          location: f.group,
+          title: f.title,
+        })),
+        hasError,
+      },
+      {
+        totalThreads: result.totalThreads,
+        blockedCount: result.stateCounts.BLOCKED,
+        runnableCount: result.stateCounts.RUNNABLE,
+        deadlockCount: result.deadlocks.length,
+        maxWaitersOnSingleLock: maxWaiters,
+      }
+    );
+  }, [result, onReport]);
 
   const loadFile = (file: File) => {
     setFileError(null);

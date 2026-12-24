@@ -1,52 +1,46 @@
-# Dancing Java · 纯前端后端工程诊断工具箱与核心实验
+# Dancing Java · 纯前端 Java 发布体检清单（Pre-flight Check）
 
 [![CI](https://github.com/javaeer/dancing-java/actions/workflows/ci.yml/badge.svg)](https://github.com/javaeer/dancing-java/actions/workflows/ci.yml)
 [![Deploy GitHub Pages](https://github.com/javaeer/dancing-java/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/javaeer/dancing-java/actions/workflows/deploy-pages.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 
-面向 **Java / 云原生 / 数据库** 后端工程师的纯前端工程诊断工具箱与交互式原理实验室，所有输入均在浏览器本地解析，**不上传服务器、不写入 `localStorage`、无需任何 API Key**。在线地址：[https://javaeer.github.io/dancing-java/](https://javaeer.github.io/dancing-java/)。
+面向 **Java / 云原生 / 数据库** 后端工程师的纯前端**发布前联合体检总控台与核心原理实验室**。全部输入仅驻留浏览器内存解析，**不上传服务器、不写入 `localStorage`（仅在手动点击时可选保存严格白名单脱敏指标快照）**。在线地址：[https://javaeer.github.io/dancing-java/](https://javaeer.github.io/dancing-java/)。
 
-## 三大纯前端诊断工作台（按需分包懒加载）
+## 发布体检清单（顶部「发布总览」+ 7 大独立诊断节点）
 
-1. **K8s + JVM + Spring 配置体检器**（`?tool=k8s`）
-   - 14 条确定性规则（优雅停机预算、PID 1 信号吞没、`Xmx` vs cgroup `limits.memory`、探针分离、`subPath` 热更新、`PodDisruptionBudget`、明文凭证、DNS TTL、镜像标签等）；
-   - 8 套典型场景预设（含 `StatefulSet`、`Spring Cloud Gateway`、`OTel Collector` 与健康基线）；
-   - 勾选多条规则生成 **Unified Diff 补丁预览与下载修复后 YAML**，支持一键复制**零原始值泄漏的脱敏摘要**与 Markdown 体检单；
-   - 同源 CLI 复用：`npm run check:k8s -- examples/fixtures/clean-deployment.yaml --strict`（支持 `--format=text|md|json`）。
-2. **MySQL `EXPLAIN` / `EXPLAIN ANALYZE` 诊断器**（`?tool=explain`）
-   - 自动识别 MySQL CLI 表格（`|...|`）、TSV 制表符、`\G` 竖排、`EXPLAIN FORMAT=JSON` 与 `EXPLAIN ANALYZE`；
-   - 检出全表扫描（`ALL`）、全索引扫描、Join Buffer 无索引关联、`Using filesort`、`Using temporary`、低过滤率、候选索引未选中及预估/实测行数倾斜，附带 SQL 索引改写建议与覆盖索引正例统计。
-3. **`jstack` 线程栈与阻塞分析器**（`?tool=jstack`）
-   - 支持 `jstack -l <pid>` 与 `jcmd <pid> Thread.print`；
-   - 自动统计线程状态分布、检测死锁环（JVM 尾部报告 + wait-for 图环检测）、聚合并排序锁竞争热点与线程池前缀、识别重复热栈与 `java.util.regex.Pattern` ReDoS 疑似热点，生成可直接执行的 Arthas 命令。
+- **发布总览（`?tool=overview`）**：汇集 7 大节点状态矩阵、**跨节点参数冲突联动带**（Spring graceful ↔ K8s 宽限期、HikariCP ↔ 上游超时、重试放大 ↔ 小连接池、GC Full GC ↔ 容器余量、DDL 锁表 ↔ `EXPLAIN` 全扫）、一键载入联合演练包、统一 JSON / Markdown 体检单导出，以及可选的脱敏指标快照前后对比。
+- **7 大纯前端诊断节点（全部按需分包懒加载）**：
+  1. **Spring Boot 配置体检**（`?tool=spring`）：支持 `application.yml` / `.properties`，检出优雅停机、Actuator 敏感暴露、`ddl-auto`、`open-in-view`、HikariCP/Tomcat 失衡与明文凭证，并实时同步停机窗口与超时参数。
+  2. **K8s + JVM + Spring YAML 体检**（`?tool=k8s`）：14 条确定性规则、8 套预设、多规则勾选 **Unified Diff 补丁下载**与脱敏摘要。
+  3. **全链路超时与重试放大预算器**（`?tool=timeout`）：对齐 LB → Gateway → Feign/HTTP → JDBC → HikariCP 超时递减条与重试乘法放大倍数，支持一键从 Spring 配置回填。
+  4. **JVM GC 日志分析器**（`?tool=gc`）：支持 JDK 8 `PrintGCDetails` 与 JDK 11–21 Unified Logging（G1 / ZGC / Parallel），原生 SVG 停顿时间序列图、P50/P95/P99/Max、Humongous 占比与 Full GC 诊断（超 1MB 安全截取末尾）。
+  5. **`jstack` 线程栈与阻塞分析器**（`?tool=jstack`）：状态分布、死锁环检测（JVM 尾部 + wait-for 图）、锁竞争热点、ReDoS 正则热点与 Arthas 命令生成。
+  6. **MySQL DDL / 迁移脚本体检器**（`?tool=ddl`）：审查 `CREATE TABLE` / `ALTER TABLE` 锁表风险（`ALGORITHM=INSTANT/INPLACE`）、缺失/字符串主键、`utf8mb3`、冗余前缀索引、金额 `FLOAT` 与 `TIMESTAMP` 2038 隐患。
+  7. **MySQL `EXPLAIN` / `EXPLAIN ANALYZE` 诊断器**（`?tool=explain`）：支持表格、TSV、`\G`、`FORMAT=JSON` 与 `ANALYZE`。
 
 ## 内容诚实分层（65 个专题 · 69 条直链）
 
-- **14 项核心原理实验**：仅保留具备真实状态机、字节/成本计算器或排障剧本的交互模块（如 K8s/Spring Cloud、HashMap、ThreadPool、AQS、MySQL EXPLAIN/MVCC/Online DDL、Protobuf/gRPC、Distributed ID、AI Gateway、事故剧本等）。
-- **51 篇工程速查附录**：保留全部既有检索直链，以架构权衡、概念梳理与诊断规则延伸阅读为主，可按「含生产五问 / 未学 / 收藏」筛选。
-- **学习闭环页面**：全站总览首页、路线图、诚实 JD 审计页与 50 题口述自测错题本。
+- **14 项核心原理实验**：仅保留具备真实状态机、字节/成本计算器或排障剧本的交互模块。
+- **51 篇工程速查附录**：保留全部既有检索直链供查阅与诊断规则延伸阅读。
 
 ## 本地运行、CLI 与测试
 
 ```bash
 npm install
-npm run dev                                                          # http://localhost:3000
-npm run check:content                                                # 内容质量与脱敏校验
-npm run check:k8s -- examples/fixtures/clean-deployment.yaml --strict # 同源 K8s CLI 体检
-npm test                                                             # Vitest 单元测试
-npm run lint                                                         # TypeScript 类型检查（tsc --noEmit）
-npm run build                                                        # 生产构建（按工具与路由分包 + PWA）
+npm run dev                  # http://localhost:3000
+npm run check:content        # 内容质量与脱敏校验
+npm run check:k8s -- examples/fixtures/clean-deployment.yaml --strict
+npm run check:preflight -- --k8s=examples/fixtures/clean-deployment.yaml --spring=examples/fixtures/application-clean.yml --timeout=examples/fixtures/timeout-chain-clean.json --ddl=examples/fixtures/V1__clean_orders.sql --strict
+npm test                     # Vitest 单元测试
+npm run lint                 # TypeScript 类型检查（tsc --noEmit）
+npm run build                # 生产构建（按工具与路由分包 + PWA）
 ```
 
-## CI 与实证验证工作流
+> `scripts/dj-check.ts` 同时支持单节点子命令：`k8s | spring | timeout | gc | ddl | explain | jstack | all`，并支持 `--format=text|md|json` 与 `--strict`。
 
-- **日常 PR CI（`.github/workflows/ci.yml`）**：`npm ci`、`check:content`、`check:k8s --strict`、Vitest 单元测试、`tsc --noEmit` 与根路径/子路径双构建检查。
-- **规则实证矩阵（`.github/workflows/verify-rules.yml`）**：支持手动 `workflow_dispatch` 与每月定时触发，在 Docker / OpenJDK 21 与 Kind 集群上采集 **B1–B5** 原始日志并上传为 GitHub Actions Artifacts（当前为待首次实跑归档状态，站点绝不编造未经实测的数字）。详见 [docs/BENCHMARKS_PLAN.md](./docs/BENCHMARKS_PLAN.md)。
-- **自动部署（`.github/workflows/deploy-pages.yml`）**：推送到 `main` 后自动发布至 GitHub Pages。
+## CI、实证工作流与贡献
 
-## 开源规范与贡献
-
-- [规则贡献指南（docs/RULE_CONTRIBUTING.md）](./docs/RULE_CONTRIBUTING.md)
-- [基准与实证规划（docs/BENCHMARKS_PLAN.md）](./docs/BENCHMARKS_PLAN.md)
-- [贡献指南（CONTRIBUTING.md）](./CONTRIBUTING.md) · [行为准则（CODE_OF_CONDUCT.md）](./CODE_OF_CONDUCT.md) · [安全政策（SECURITY.md）](./SECURITY.md) · [更新日志（CHANGELOG.md）](./CHANGELOG.md)
+- **日常 PR CI（`.github/workflows/ci.yml`）**：`npm ci`、`check:content`、`check:k8s --strict`、`check:preflight --strict`、Vitest 单元测试、`tsc --noEmit` 与根/子路径双构建检查。
+- **规则实证矩阵（`.github/workflows/verify-rules.yml`）**：手动 `workflow_dispatch` 与每月定时在 Docker / OpenJDK 21 及 Kind 集群采集 B1–B5 原始日志（当前为待首次实跑归档状态，绝不编造数字）。详见 [docs/BENCHMARKS_PLAN.md](./docs/BENCHMARKS_PLAN.md)。
+- **规则贡献规范**：[docs/RULE_CONTRIBUTING.md](./docs/RULE_CONTRIBUTING.md)
 - Licensed under [Apache-2.0](./LICENSE) · Copyright 2026 Dancing Java Contributors

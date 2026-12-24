@@ -32,9 +32,14 @@ import {
 } from '../lib/k8sAnalyzer';
 import { applySelectedPatches, buildSanitizedSummary } from '../lib/k8sPatcher';
 import { DIAGNOSTIC_PRESETS } from '../lib/k8sPresets';
+import type { K8sFacts, NodeReportSummary } from '../lib/preflightTypes';
 
 interface K8sDiagnosticWorkbenchProps {
   onSelectTopic: (topicId: TopicId) => void;
+  value?: string;
+  onChange?: (val: string) => void;
+  syncedSpringGraceSec?: number | null;
+  onReport?: (summary: NodeReportSummary, facts: K8sFacts | null) => void;
 }
 
 type SevFilter = 'all' | DiagnosticSeverity;
@@ -96,10 +101,22 @@ function CopyButton({ text, label = '复制' }: { text: string; label?: string }
 
 const LINE_HEIGHT_PX = 21;
 
-export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbenchProps) {
-  const [yamlText, setYamlText] = useState<string>(DIAGNOSTIC_PRESETS[0].yaml);
-  const [activePresetId, setActivePresetId] = useState<string>(DIAGNOSTIC_PRESETS[0].id);
+export function K8sDiagnosticWorkbench({
+  onSelectTopic,
+  value,
+  onChange,
+  syncedSpringGraceSec,
+  onReport,
+}: K8sDiagnosticWorkbenchProps) {
+  const [localYamlText, setLocalYamlText] = useState<string>(DIAGNOSTIC_PRESETS[0].yaml);
+  const yamlText = value !== undefined ? value : localYamlText;
+  const setYamlText = (next: string) => {
+    if (onChange) onChange(next);
+    else setLocalYamlText(next);
+  };
+  const [activePresetId, setActivePresetId] = useState<string>('');
   const [springGraceSec, setSpringGraceSec] = useState<number>(25);
+  const [manualGraceOverride, setManualGraceOverride] = useState<boolean>(false);
   const [poolAwaitSec, setPoolAwaitSec] = useState<number>(15);
   const [showBudgetTuning, setShowBudgetTuning] = useState<boolean>(false);
   const [sevFilter, setSevFilter] = useState<SevFilter>('all');
@@ -118,6 +135,9 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
   const gutterRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const effectiveSpringGraceSec =
+    !manualGraceOverride && syncedSpringGraceSec != null ? syncedSpringGraceSec : springGraceSec;
+
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedYaml(yamlText), 140);
     return () => window.clearTimeout(timer);
@@ -126,11 +146,69 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
   const analysis = useMemo(
     () =>
       analyzeK8sYaml(debouncedYaml, {
-        springGraceSec,
+        springGraceSec: effectiveSpringGraceSec,
         poolAwaitSec,
       }),
-    [debouncedYaml, springGraceSec, poolAwaitSec]
+    [debouncedYaml, effectiveSpringGraceSec, poolAwaitSec]
   );
+
+  useEffect(() => {
+    if (!onReport) return;
+    const hasError = analysis.notices.some((n) => n.level === 'error');
+    if (analysis.workloadCount === 0 && !hasError) {
+      onReport(
+        {
+          nodeId: 'k8s',
+          status: 'idle',
+          counts: { critical: 0, warn: 0, info: 0 },
+          passedRuleCount: 0,
+          totalRuleCount: analysis.totalRuleCount,
+          headline: '待载入 Deployment / StatefulSet YAML',
+          findings: [],
+          hasError: false,
+        },
+        null
+      );
+      return;
+    }
+    const status = hasError
+      ? 'error'
+      : analysis.counts.critical > 0 || analysis.counts.warn > 0
+        ? 'risk'
+        : 'pass';
+    const primaryMem = analysis.memoryBudgets[0] ?? null;
+    const primarySd = analysis.shutdownBudgets[0] ?? null;
+    onReport(
+      {
+        nodeId: 'k8s',
+        status,
+        counts: analysis.counts,
+        passedRuleCount: analysis.passedRuleCount,
+        totalRuleCount: analysis.totalRuleCount,
+        headline: hasError
+          ? 'YAML 语法解析错误'
+          : `${analysis.workloadCount} 工作负载 · 停机 ${primarySd ? `${primarySd.serialTotalSec}/${primarySd.gracePeriodSec}s` : '-'}`,
+        findings: analysis.findings.map((f) => ({
+          ruleId: f.ruleId,
+          severity: f.severity,
+          group: f.group,
+          location: `${f.workloadName} (第 ${f.line} 行)`,
+          title: f.title,
+        })),
+        hasError,
+      },
+      {
+        workloadCount: analysis.workloadCount,
+        terminationGracePeriodSec: primarySd?.gracePeriodSec ?? null,
+        preStopSec: primarySd?.preStopSec ?? null,
+        memoryLimitMi: primaryMem?.limitMi ?? null,
+        estimatedHeapMi: primaryMem?.estimatedHeapMi ?? null,
+        replicas: null,
+        headroomMi: primaryMem?.headroomMi ?? null,
+        willSigkill: primarySd?.willSigkill ?? false,
+      }
+    );
+  }, [analysis, onReport]);
 
   const filteredFindings = useMemo(() => {
     if (sevFilter === 'all') return analysis.findings;
@@ -306,18 +384,35 @@ export function K8sDiagnosticWorkbench({ onSelectTopic }: K8sDiagnosticWorkbench
         <div className="bg-white border border-[#E2E6EC] rounded-lg px-4 sm:px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
           <div className="space-y-1.5">
             <div className="flex justify-between font-semibold text-[#0F172A]">
-              <span>Spring graceful 窗口（YAML 外）</span>
-              <span className="font-mono tabular-nums text-[#0F766E]">{springGraceSec}s</span>
+              <span>
+                Spring graceful 窗口
+                {!manualGraceOverride && syncedSpringGraceSec != null ? '（已联动）' : '（YAML 外）'}
+              </span>
+              <span className="font-mono tabular-nums text-[#0F766E]">{effectiveSpringGraceSec}s</span>
             </div>
             <input
               type="range"
               min={0}
               max={60}
-              value={springGraceSec}
-              onChange={(e) => setSpringGraceSec(Number(e.target.value))}
+              value={effectiveSpringGraceSec}
+              onChange={(e) => {
+                setManualGraceOverride(true);
+                setSpringGraceSec(Number(e.target.value));
+              }}
               className="w-full accent-[#0F766E]"
             />
-            <div className="text-[11px] text-[#64748B]">对应 spring.lifecycle.timeout-per-shutdown-phase</div>
+            <div className="flex items-center justify-between text-[11px] text-[#64748B]">
+              <span>spring.lifecycle.timeout-per-shutdown-phase</span>
+              {manualGraceOverride && syncedSpringGraceSec != null && (
+                <button
+                  type="button"
+                  onClick={() => setManualGraceOverride(false)}
+                  className="text-[#1D4ED8] hover:underline cursor-pointer"
+                >
+                  恢复联动
+                </button>
+              )}
+            </div>
           </div>
           <div className="space-y-1.5">
             <div className="flex justify-between font-semibold text-[#0F172A]">
