@@ -117,4 +117,101 @@ describe('Pre-flight cross-node engine & sanitized snapshot store', () => {
     expect(diff.warnDelta).toBe(-2);
     expect(diff.gcMaxPauseDeltaMs).toBe(-380);
   });
+
+  it('detects new cross-node conflicts across docker, jvm, deps, mq, spring, k8s, timeout, and gc', () => {
+    const facts: ExtractedFacts = {
+      spring: {
+        gracefulEnabled: false,
+        gracefulTimeoutSec: null,
+        tomcatMaxThreads: 200,
+        hikariMaxPoolSize: 20,
+        hikariConnTimeoutMs: 2000,
+        httpClientReadTimeoutMs: 2000,
+        virtualThreadsEnabled: false,
+        openInViewEnabled: false,
+      },
+      k8s: {
+        workloadCount: 1,
+        terminationGracePeriodSec: 30,
+        preStopSec: 10,
+        memoryLimitMi: 2048,
+        estimatedHeapMi: 1400,
+        replicas: 2,
+        headroomMi: 648,
+        willSigkill: false,
+      },
+      docker: {
+        baseImageKind: 'jdk',
+        jdkMajorHint: 21,
+        isRootUser: true,
+        isShellEntrypoint: true,
+        hasMultiStage: false,
+        hasLatestTag: false,
+        hasHealthcheck: false,
+      },
+      jvm: {
+        collector: 'CMS',
+        detectedJdkTarget: 8,
+        xmxMi: 1800,
+        xmsMi: 1800,
+        maxRamPercentage: null,
+        directMemMi: null,
+        hasHeapDump: false,
+        hasExitOnOom: false,
+        hasGcLog: true,
+        hasUnifiedGcLog: false,
+        hasLegacyGcLog: true,
+        hasJdwp: false,
+        hasUnauthJmx: false,
+      },
+      deps: {
+        springBootMajor: 3,
+        dependencyCount: 4,
+        criticalBaselineCount: 0,
+        loggingBindings: ['logback-classic'],
+        hasJavaxJakartaMix: false,
+        hasDynamicVersion: false,
+      },
+      timeout: {
+        upstreamTimeoutMs: 5000,
+        gatewayTimeoutMs: 4000,
+        serviceReadTimeoutMs: 1000,
+        dbAcquireTimeoutMs: 500,
+        retryAmplificationFactor: 1,
+        inversionCount: 0,
+        hasInversion: false,
+      },
+      mq: {
+        broker: 'kafka',
+        acks: 'all',
+        autoCommitEnabled: false,
+        maxPollRecords: 100,
+        maxPollIntervalMs: 30000,
+        prefetch: null,
+        publisherConfirmEnabled: false,
+      },
+      gc: {
+        collectorType: 'G1',
+        jdkGeneration: 'Unified',
+        pauseCount: 5,
+        maxPauseMs: 300,
+        p95PauseMs: 150,
+        fullGcCount: 1,
+        evacuationFailureCount: 0,
+        humongousCount: 0,
+        humongousRatioPct: 0,
+        truncated: false,
+      },
+    };
+
+    const conflicts = evaluateCrossNodeConflicts(facts);
+    const ids = new Set(conflicts.map((c) => c.id));
+    expect(ids.has('cross-docker-shell-sigterm')).toBe(true);
+    expect(ids.has('cross-docker-jvm-jdk-mismatch')).toBe(true);
+    expect(ids.has('cross-jvm-k8s-headroom')).toBe(true);
+    expect(ids.has('cross-jvm-gc-mismatch')).toBe(true);
+    expect(ids.has('cross-deps-boot3-jdk')).toBe(true);
+    expect(ids.has('cross-mq-timeout-rebalance')).toBe(true);
+    expect(ids.has('cross-mq-spring-grace')).toBe(true);
+  });
 });

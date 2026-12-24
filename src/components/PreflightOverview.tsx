@@ -140,13 +140,13 @@ export function PreflightOverview({
             <span aria-hidden="true">·</span>
             <span>原始数据仅驻留内存</span>
             <span aria-hidden="true">·</span>
-            <span>7 大节点实时联动</span>
+            <span>11 大节点实时联动</span>
           </div>
           <h1 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight leading-[1.18] text-[#0F172A] [text-wrap:balance]">
             发布体检清单（Pre-flight Check）
           </h1>
           <p className="text-sm text-[#475569] leading-relaxed">
-            将 Spring 配置、K8s 清单、全链路超时、GC 日志、线程栈与数据库 DDL/EXPLAIN 纳入同一张清单，自动捕捉跨节点参数冲突，导出统一脱敏体检单。
+            将 Spring 配置、K8s 清单、Dockerfile、JVM 参数、依赖清单、全链路超时、MQ 配置、GC 日志、线程栈与数据库 DDL/EXPLAIN 纳入同一张清单，自动捕捉跨节点参数冲突，导出统一脱敏体检单。
           </p>
         </div>
 

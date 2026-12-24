@@ -6,13 +6,17 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  Box,
   ClipboardCheck,
   Database,
   Gauge,
   LayoutDashboard,
+  MessageSquareWarning,
+  PackageSearch,
   ServerCog,
   SlidersHorizontal,
   Table2,
+  Terminal,
 } from 'lucide-react';
 import type { TopicId } from '../data/topics';
 import {
@@ -24,22 +28,30 @@ import { getJointDrillPack } from '../lib/preflightDrillPack';
 import {
   DIAGNOSTIC_NODE_ORDER,
   type DdlFacts,
+  type DepsFacts,
   type DiagnosticNodeId,
   type DiagnosticTabId,
+  type DockerFacts,
   type ExplainFacts,
   type ExtractedFacts,
   type GcFacts,
   type JstackFacts,
+  type JvmFacts,
   type K8sFacts,
+  type MqFacts,
   type NodeReportSummary,
   type SpringFacts,
   type TimeoutFacts,
 } from '../lib/preflightTypes';
 import { analyzeDdl, buildDdlNodeSummary } from '../lib/ddlAnalyzer';
+import { analyzeDependencies, buildDepsNodeSummary } from '../lib/depsAnalyzer';
+import { analyzeDockerfile, buildDockerNodeSummary } from '../lib/dockerAnalyzer';
 import { analyzeExplain } from '../lib/explainAnalyzer';
 import { analyzeGcLog, buildGcNodeSummary } from '../lib/gcLogAnalyzer';
 import { analyzeJstack } from '../lib/jstackAnalyzer';
+import { analyzeJvmFlags, buildJvmNodeSummary } from '../lib/jvmFlagsAnalyzer';
 import { analyzeK8sYaml } from '../lib/k8sAnalyzer';
+import { analyzeMqConfig, buildMqNodeSummary } from '../lib/mqConfigAnalyzer';
 import { analyzeSpringConfig, buildSpringNodeSummary } from '../lib/springConfigAnalyzer';
 import {
   TIMEOUT_PRESETS,
@@ -73,6 +85,19 @@ const JstackDiagnosticWorkbench = lazy(() =>
   import('./JstackDiagnosticWorkbench').then((m) => ({ default: m.JstackDiagnosticWorkbench }))
 );
 
+const DockerDiagnosticWorkbench = lazy(() =>
+  import('./DockerDiagnosticWorkbench').then((m) => ({ default: m.DockerDiagnosticWorkbench }))
+);
+const JvmFlagsWorkbench = lazy(() =>
+  import('./JvmFlagsWorkbench').then((m) => ({ default: m.JvmFlagsWorkbench }))
+);
+const DepsDiagnosticWorkbench = lazy(() =>
+  import('./DepsDiagnosticWorkbench').then((m) => ({ default: m.DepsDiagnosticWorkbench }))
+);
+const MqConfigWorkbench = lazy(() =>
+  import('./MqConfigWorkbench').then((m) => ({ default: m.MqConfigWorkbench }))
+);
+
 const TAB_ITEMS: Array<{
   id: DiagnosticTabId;
   label: string;
@@ -81,7 +106,11 @@ const TAB_ITEMS: Array<{
   { id: 'overview', label: '发布总览', Icon: LayoutDashboard },
   { id: 'spring', label: 'Spring 配置', Icon: SlidersHorizontal },
   { id: 'k8s', label: 'K8s / JVM', Icon: ServerCog },
+  { id: 'docker', label: 'Dockerfile', Icon: Box },
+  { id: 'jvm', label: 'JVM 参数', Icon: Terminal },
+  { id: 'deps', label: '依赖体检', Icon: PackageSearch },
   { id: 'timeout', label: '超时预算', Icon: Gauge },
+  { id: 'mq', label: 'MQ 配置', Icon: MessageSquareWarning },
   { id: 'gc', label: 'GC 日志', Icon: ClipboardCheck },
   { id: 'jstack', label: 'jstack', Icon: Activity },
   { id: 'ddl', label: 'MySQL DDL', Icon: Table2 },
@@ -113,12 +142,16 @@ interface DiagnosticHubProps {
 export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
   const [activeTab, setActiveTab] = useState<DiagnosticTabId>(readInitialTab);
 
-  // Pure in-memory drafts across all 7 nodes (never persisted to localStorage!)
+  // Pure in-memory drafts across all 11 nodes (never persisted to localStorage!)
   const [springDraft, setSpringDraft] = useState('');
   const [k8sDraft, setK8sDraft] = useState('');
+  const [dockerDraft, setDockerDraft] = useState('');
+  const [jvmDraft, setJvmDraft] = useState('');
+  const [depsDraft, setDepsDraft] = useState('');
   const [timeoutDraft, setTimeoutDraft] = useState<TimeoutChainInput>(
     () => ({ ...TIMEOUT_PRESETS[2].input })
   );
+  const [mqDraft, setMqDraft] = useState('');
   const [gcDraft, setGcDraft] = useState('');
   const [jstackDraft, setJstackDraft] = useState('');
   const [ddlDraft, setDdlDraft] = useState('');
@@ -197,17 +230,37 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
     (s: NodeReportSummary, f: ExplainFacts | null) => updateNode('explain', s, f),
     [updateNode]
   );
+  const onDockerReport = useCallback(
+    (s: NodeReportSummary, f: DockerFacts | null) => updateNode('docker', s, f),
+    [updateNode]
+  );
+  const onJvmReport = useCallback(
+    (s: NodeReportSummary, f: JvmFacts | null) => updateNode('jvm', s, f),
+    [updateNode]
+  );
+  const onDepsReport = useCallback(
+    (s: NodeReportSummary, f: DepsFacts | null) => updateNode('deps', s, f),
+    [updateNode]
+  );
+  const onMqReport = useCallback(
+    (s: NodeReportSummary, f: MqFacts | null) => updateNode('mq', s, f),
+    [updateNode]
+  );
   const onJstackReport = useCallback(
     (s: NodeReportSummary, f: JstackFacts | null) => updateNode('jstack', s, f),
     [updateNode]
   );
 
-  // Immediately analyze all 7 nodes synchronously in-memory when user loads the joint drill pack
+  // Immediately analyze all 11 nodes synchronously in-memory when user loads the joint drill pack
   const handleLoadDrillPack = useCallback(() => {
     const pack = getJointDrillPack();
     setSpringDraft(pack.springYaml);
     setK8sDraft(pack.k8sYaml);
+    setDockerDraft(pack.dockerfile);
+    setJvmDraft(pack.jvmFlags);
+    setDepsDraft(pack.depsText);
     setTimeoutDraft(pack.timeoutInput);
+    setMqDraft(pack.mqConfig);
     setGcDraft(pack.gcLog);
     setDdlDraft(pack.ddlSql);
     setExplainDraft(pack.explainText);
@@ -217,7 +270,11 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
     const k8 = analyzeK8sYaml(pack.k8sYaml, {
       springGraceSec: sp.facts?.gracefulTimeoutSec ?? 25,
     });
+    const dk = analyzeDockerfile(pack.dockerfile);
+    const jv = analyzeJvmFlags(pack.jvmFlags);
+    const dp = analyzeDependencies(pack.depsText);
     const to = analyzeTimeoutChain(pack.timeoutInput);
+    const mq = analyzeMqConfig(pack.mqConfig);
     const gc = analyzeGcLog(pack.gcLog);
     const dd = analyzeDdl(pack.ddlSql);
     const ex = analyzeExplain(pack.explainText);
@@ -244,7 +301,11 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
         })),
         hasError: false,
       },
+      docker: buildDockerNodeSummary(dk),
+      jvm: buildJvmNodeSummary(jv),
+      deps: buildDepsNodeSummary(dp),
       timeout: buildTimeoutNodeSummary(to),
+      mq: buildMqNodeSummary(mq),
       gc: buildGcNodeSummary(gc),
       ddl: buildDdlNodeSummary(dd),
       explain: {
@@ -293,7 +354,11 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
         headroomMi: primaryMem?.headroomMi ?? null,
         willSigkill: primarySd?.willSigkill ?? false,
       },
+      docker: dk.facts ?? undefined,
+      jvm: jv.facts ?? undefined,
+      deps: dp.facts ?? undefined,
       timeout: to.facts,
+      mq: mq.facts ?? undefined,
       gc: gc.facts ?? undefined,
       ddl: dd.facts ?? undefined,
       explain: {
@@ -316,7 +381,11 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
   const handleClearAll = useCallback(() => {
     setSpringDraft('');
     setK8sDraft('');
+    setDockerDraft('');
+    setJvmDraft('');
+    setDepsDraft('');
     setTimeoutDraft({ ...TIMEOUT_PRESETS[2].input });
+    setMqDraft('');
     setGcDraft('');
     setJstackDraft('');
     setDdlDraft('');
@@ -414,6 +483,30 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
             onReport={onK8sReport}
           />
         )}
+        {activeTab === 'docker' && (
+          <DockerDiagnosticWorkbench
+            onSelectTopic={onSelectTopic}
+            value={dockerDraft}
+            onChange={setDockerDraft}
+            onReport={onDockerReport}
+          />
+        )}
+        {activeTab === 'jvm' && (
+          <JvmFlagsWorkbench
+            onSelectTopic={onSelectTopic}
+            value={jvmDraft}
+            onChange={setJvmDraft}
+            onReport={onJvmReport}
+          />
+        )}
+        {activeTab === 'deps' && (
+          <DepsDiagnosticWorkbench
+            onSelectTopic={onSelectTopic}
+            value={depsDraft}
+            onChange={setDepsDraft}
+            onReport={onDepsReport}
+          />
+        )}
         {activeTab === 'timeout' && (
           <TimeoutBudgetWorkbench
             onSelectTopic={onSelectTopic}
@@ -421,6 +514,14 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
             onChange={setTimeoutDraft}
             syncedSpringFacts={facts.spring ?? null}
             onReport={onTimeoutReport}
+          />
+        )}
+        {activeTab === 'mq' && (
+          <MqConfigWorkbench
+            onSelectTopic={onSelectTopic}
+            value={mqDraft}
+            onChange={setMqDraft}
+            onReport={onMqReport}
           />
         )}
         {activeTab === 'gc' && (

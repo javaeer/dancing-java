@@ -1,0 +1,1 @@
+java -XX:+UseContainerSupport -XX:InitialRAMPercentage=70.0 -XX:MaxRAMPercentage=70.0 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps/heap.hprof -XX:+ExitOnOutOfMemoryError -Xlog:gc*,gc+age=trace:file=/logs/gc-%t.log:time,uptime,level,tags:filecount=5,filesize=20M -Dsun.net.inetaddr.ttl=30 -jar /app/app.jar

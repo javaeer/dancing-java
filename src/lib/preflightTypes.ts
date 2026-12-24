@@ -5,13 +5,24 @@
 
 import type { TopicId } from '../data/topics';
 
-export type DiagnosticNodeId = 'k8s' | 'spring' | 'timeout' | 'gc' | 'ddl' | 'explain' | 'jstack';
+export type DiagnosticNodeId =
+  | 'spring'
+  | 'k8s'
+  | 'docker'
+  | 'jvm'
+  | 'deps'
+  | 'timeout'
+  | 'mq'
+  | 'gc'
+  | 'jstack'
+  | 'ddl'
+  | 'explain';
 
 export type DiagnosticTabId = 'overview' | DiagnosticNodeId;
 
 export type PreflightSeverity = 'critical' | 'warn' | 'info';
 
-export type NodeLifecycleStage = '配置与容器' | '流量与超时' | '运行时与GC' | '数据存储';
+export type NodeLifecycleStage = '配置与容器' | '流量与消息' | '运行时与GC' | '数据存储';
 
 export type NodeCheckStatus = 'idle' | 'pass' | 'risk' | 'error';
 
@@ -96,10 +107,59 @@ export interface JstackFacts {
   maxWaitersOnSingleLock: number;
 }
 
+export interface DockerFacts {
+  baseImageKind: 'distroless' | 'alpine' | 'jre-slim' | 'jdk' | 'unknown';
+  jdkMajorHint: number | null;
+  isRootUser: boolean;
+  isShellEntrypoint: boolean;
+  hasMultiStage: boolean;
+  hasLatestTag: boolean;
+  hasHealthcheck: boolean;
+}
+
+export interface JvmFacts {
+  collector: 'G1' | 'ZGC' | 'Parallel' | 'CMS' | 'Serial' | 'Unknown';
+  detectedJdkTarget: number | null;
+  xmxMi: number | null;
+  xmsMi: number | null;
+  maxRamPercentage: number | null;
+  directMemMi: number | null;
+  hasHeapDump: boolean;
+  hasExitOnOom: boolean;
+  hasGcLog: boolean;
+  hasUnifiedGcLog: boolean;
+  hasLegacyGcLog: boolean;
+  hasJdwp: boolean;
+  hasUnauthJmx: boolean;
+}
+
+export interface DepsFacts {
+  springBootMajor: number | null;
+  dependencyCount: number;
+  criticalBaselineCount: number;
+  loggingBindings: string[];
+  hasJavaxJakartaMix: boolean;
+  hasDynamicVersion: boolean;
+}
+
+export interface MqFacts {
+  broker: 'kafka' | 'rabbitmq' | 'both' | 'unknown';
+  acks: string | null;
+  autoCommitEnabled: boolean | null;
+  maxPollRecords: number | null;
+  maxPollIntervalMs: number | null;
+  prefetch: number | null;
+  publisherConfirmEnabled: boolean;
+}
+
 export interface ExtractedFacts {
   k8s?: K8sFacts;
   spring?: SpringFacts;
+  docker?: DockerFacts;
+  jvm?: JvmFacts;
+  deps?: DepsFacts;
   timeout?: TimeoutFacts;
+  mq?: MqFacts;
   gc?: GcFacts;
   ddl?: DdlFacts;
   explain?: ExplainFacts;
@@ -170,6 +230,13 @@ export interface SanitizedSnapshot {
     ddlLockingCount?: number;
     explainFullScanCount?: number;
     jstackDeadlockCount?: number;
+    dockerJdkMajor?: number | null;
+    jvmXmxMi?: number | null;
+    jvmMaxRamPct?: number | null;
+    depsCount?: number;
+    depsCriticalBaselineCount?: number;
+    mqMaxPollRecords?: number | null;
+    mqPrefetch?: number | null;
   };
 }
 
@@ -185,7 +252,11 @@ export interface NodeMeta {
 export const DIAGNOSTIC_NODE_ORDER: DiagnosticNodeId[] = [
   'spring',
   'k8s',
+  'docker',
+  'jvm',
+  'deps',
   'timeout',
+  'mq',
   'gc',
   'jstack',
   'ddl',
@@ -209,13 +280,45 @@ export const DIAGNOSTIC_NODE_META: Record<DiagnosticNodeId, NodeMeta> = {
     sublabel: '14 规则 · Diff 补丁',
     summaryHint: '优雅停机预算、cgroup 堆外安全余量、探针与 PDB',
   },
+  docker: {
+    id: 'docker',
+    label: 'Dockerfile 镜像构建',
+    shortLabel: 'Dockerfile',
+    stage: '配置与容器',
+    sublabel: 'SIGTERM · 非 root · 分层',
+    summaryHint: '检测 shell ENTRYPOINT 吞信号、root 用户、浮动标签与凭据',
+  },
+  jvm: {
+    id: 'jvm',
+    label: 'JVM 启动参数',
+    shortLabel: 'JVM 参数',
+    stage: '配置与容器',
+    sublabel: 'GC 冲突 · 兼容 · OOM 取证',
+    summaryHint: '识别移除参数、回收器冲突、调试端口与容器内存比例',
+  },
+  deps: {
+    id: 'deps',
+    label: 'Maven / Gradle 依赖体检',
+    shortLabel: '依赖体检',
+    stage: '配置与容器',
+    sublabel: '高危基线 · 冲突 · Boot3',
+    summaryHint: '静态筛查旧版高危基线、SLF4J 多绑定与 javax/jakarta 混用',
+  },
   timeout: {
     id: 'timeout',
     label: '全链路超时与重试预算',
     shortLabel: '超时预算',
-    stage: '流量与超时',
+    stage: '流量与消息',
     sublabel: '对齐条 · 重试放大',
     summaryHint: '检测上游/下游超时倒挂与多层重试乘法雪崩',
+  },
+  mq: {
+    id: 'mq',
+    label: 'MQ 消费与可靠性配置',
+    shortLabel: 'MQ 配置',
+    stage: '流量与消息',
+    sublabel: 'Kafka · RabbitMQ',
+    summaryHint: '防丢消息、自动提交、Rebalance 预算与无界 prefetch 检查',
   },
   gc: {
     id: 'gc',

@@ -117,7 +117,7 @@ export function HomeHub({
         {/* Live Toolbox & Evidence Strip */}
         <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
           <span className="font-semibold text-[#0F172A]">工程闭环：</span>
-          <span>7 大诊断节点联合发布体检（Pre-flight Check）已纯前端上线</span>
+          <span>11 大诊断节点联合发布体检（Pre-flight Check）已纯前端上线</span>
           <span aria-hidden="true">·</span>
           <span>本地 CLI：npm run check:preflight</span>
           <span aria-hidden="true">·</span>

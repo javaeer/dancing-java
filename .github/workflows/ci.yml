@@ -40,7 +40,7 @@ jobs:
         run: npm run check:k8s -- examples/fixtures/clean-deployment.yaml --strict
 
       - name: Multi-node Pre-flight CLI sanity check
-        run: npm run check:preflight -- --k8s=examples/fixtures/clean-deployment.yaml --spring=examples/fixtures/application-clean.yml --timeout=examples/fixtures/timeout-chain-clean.json --ddl=examples/fixtures/V1__clean_orders.sql --strict
+        run: npm run check:preflight -- --k8s=examples/fixtures/clean-deployment.yaml --spring=examples/fixtures/application-clean.yml --docker=examples/fixtures/Dockerfile.clean --jvm=examples/fixtures/jvm-flags-clean.txt --deps=examples/fixtures/pom-clean.xml --timeout=examples/fixtures/timeout-chain-clean.json --mq=examples/fixtures/mq-clean.yml --ddl=examples/fixtures/V1__clean_orders.sql --strict
 
       - name: Run unit tests (Vitest)
         run: npm test

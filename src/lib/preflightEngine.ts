@@ -34,7 +34,11 @@ export function createInitialNodeSummaries(): Record<DiagnosticNodeId, NodeRepor
   return {
     spring: createIdleNodeSummary('spring'),
     k8s: createIdleNodeSummary('k8s'),
+    docker: createIdleNodeSummary('docker'),
+    jvm: createIdleNodeSummary('jvm'),
+    deps: createIdleNodeSummary('deps'),
     timeout: createIdleNodeSummary('timeout'),
+    mq: createIdleNodeSummary('mq'),
     gc: createIdleNodeSummary('gc'),
     jstack: createIdleNodeSummary('jstack'),
     ddl: createIdleNodeSummary('ddl'),
@@ -48,7 +52,7 @@ export function createInitialNodeSummaries(): Record<DiagnosticNodeId, NodeRepor
  */
 export function evaluateCrossNodeConflicts(facts: ExtractedFacts): CrossNodeConflict[] {
   const conflicts: CrossNodeConflict[] = [];
-  const { spring, k8s, timeout, gc, ddl, explain } = facts;
+  const { spring, k8s, docker, jvm, deps, timeout, mq, gc, ddl, explain } = facts;
 
   // 1. Spring graceful shutdown window vs K8s terminationGracePeriodSeconds
   if (spring && k8s && k8s.workloadCount > 0 && k8s.terminationGracePeriodSec != null) {
@@ -152,6 +156,141 @@ export function evaluateCrossNodeConflicts(facts: ExtractedFacts): CrossNodeConf
       evidence: `DDL 锁表风险=${ddl.lockingDdlCount} 条, EXPLAIN 全表扫描=${explain.fullScanCount} 步`,
       why: '若先发布依赖新索引的查询流量而 DDL 尚未在线完成，或在线改表期间遭遇大表全扫，会产生长事务阻塞与 Metadata Lock 堆积。',
       action: '严格按 Expand-Contract 顺序发布：低峰期先通过 Online DDL 完成索引/列变更，再灰度发布新版查询代码。',
+    });
+  }
+
+  // 6. Dockerfile shell ENTRYPOINT silently breaks Spring graceful shutdown & K8s SIGTERM
+  if (docker?.isShellEntrypoint && (spring?.gracefulEnabled || (k8s && k8s.workloadCount > 0))) {
+    const impacted: DiagnosticNodeId[] = ['docker'];
+    if (spring?.gracefulEnabled) impacted.push('spring');
+    if (k8s && k8s.workloadCount > 0) impacted.push('k8s');
+    conflicts.push({
+      id: 'cross-docker-shell-sigterm',
+      severity: 'critical',
+      title: 'Dockerfile shell 形式 ENTRYPOINT 会拦截 SIGTERM，令优雅停机配置失效',
+      nodes: impacted,
+      evidence: `docker.isShellEntrypoint=true${spring?.gracefulEnabled ? ', spring.gracefulEnabled=true' : ''}${k8s?.terminationGracePeriodSec != null ? `, k8s.grace=${k8s.terminationGracePeriodSec}s` : ''}`,
+      why: '即便 Spring 已开启 graceful 且 K8s 配置了宽限期，/bin/sh -c 作为 PID 1 不会转发 SIGTERM 给 java 进程，发布滚动必等超时强杀。',
+      action: '将 Dockerfile ENTRYPOINT 改为 JSON exec 数组形式：ENTRYPOINT ["java", ..., "-jar", "/app/app.jar"]。',
+    });
+  }
+
+  // 7. Dockerfile JDK major vs JVM startup flags mismatch
+  if (docker?.jdkMajorHint != null && jvm) {
+    if (docker.jdkMajorHint >= 17 && (jvm.hasLegacyGcLog || jvm.collector === 'CMS')) {
+      conflicts.push({
+        id: 'cross-docker-jvm-jdk-mismatch',
+        severity: 'critical',
+        title: `Dockerfile 镜像为 JDK ${docker.jdkMajorHint}，但 JVM 参数含 JDK 8 专属/已移除选项`,
+        nodes: ['docker', 'jvm'],
+        evidence: `imageJdk=${docker.jdkMajorHint}, collector=${jvm.collector}, hasLegacyGcLog=${jvm.hasLegacyGcLog}`,
+        why: 'JDK 17+ 已移除 CMS 与 PrintGCDetails，容器启动时 JVM 会直接以 Unrecognized VM option 退出。',
+        action: '移除 CMS/PermSize/PrintGCDetails，切换至 -XX:+UseG1GC 与 -Xlog:gc*。',
+      });
+    } else if (docker.jdkMajorHint === 8 && (jvm.hasUnifiedGcLog || jvm.collector === 'ZGC')) {
+      conflicts.push({
+        id: 'cross-docker-jvm-jdk-mismatch',
+        severity: 'critical',
+        title: 'Dockerfile 镜像为 JDK 8，但 JVM 参数使用了 JDK 9+/11+ 选项',
+        nodes: ['docker', 'jvm'],
+        evidence: `imageJdk=8, collector=${jvm.collector}, hasUnifiedGcLog=${jvm.hasUnifiedGcLog}`,
+        why: 'JDK 8 不识别 -Xlog:gc* 或 ZGC，直接启动必然报错。',
+        action: '升级基础镜像至 Temurin 17/21，或回退为 JDK 8 兼容参数。',
+      });
+    }
+  }
+
+  // 8. JVM flags vs K8s memory limit headroom
+  if (jvm && k8s && k8s.memoryLimitMi != null && k8s.memoryLimitMi > 0) {
+    const estHeap = jvm.xmxMi ?? (jvm.maxRamPercentage != null ? Math.round((k8s.memoryLimitMi * jvm.maxRamPercentage) / 100) : null);
+    if (estHeap != null) {
+      const gap = k8s.memoryLimitMi - estHeap;
+      if (gap < 512) {
+        conflicts.push({
+          id: 'cross-jvm-k8s-headroom',
+          severity: 'critical',
+          title: `JVM 堆上限（${estHeap}Mi）逼近 K8s 内存限额（${k8s.memoryLimitMi}Mi）`,
+          nodes: ['jvm', 'k8s'],
+          evidence: `jvmHeap=${estHeap}Mi, k8s.limit=${k8s.memoryLimitMi}Mi, headroom=${gap}Mi (< 512Mi)`,
+          why: 'Metaspace、线程栈、DirectBuffer 与 CodeCache 仍需数百 MiB 堆外空间，余量不足易触发 OOMKilled (Exit 137)。',
+          action: '调低 -Xmx / MaxRAMPercentage 至 65%–75%，或同步扩容 K8s limits.memory。',
+        });
+      }
+    }
+  }
+
+  // 9. JVM flags vs GC log collector mismatch or missing HeapDump
+  if (jvm && gc) {
+    if (jvm.collector !== 'Unknown' && gc.collectorType !== 'Unknown' && jvm.collector !== gc.collectorType) {
+      conflicts.push({
+        id: 'cross-jvm-gc-mismatch',
+        severity: 'warn',
+        title: `JVM 配置回收器（${jvm.collector}）与 GC 日志实际回收器（${gc.collectorType}）不一致`,
+        nodes: ['jvm', 'gc'],
+        evidence: `jvm.collector=${jvm.collector} vs gcLog.collector=${gc.collectorType}`,
+        why: '可能是环境变量覆盖、启动脚本未生效或粘贴了非同一集群的日志样本，导致调优结论失效。',
+        action: '在目标 Pod 执行 jcmd 1 VM.flags 确认真实生效的回收器后再对照分析。',
+      });
+    } else if (gc.fullGcCount > 0 && !jvm.hasHeapDump) {
+      conflicts.push({
+        id: 'cross-jvm-gc-mismatch',
+        severity: 'warn',
+        title: `GC 日志已出现 ${gc.fullGcCount} 次 Full GC，但 JVM 参数未开启 HeapDump`,
+        nodes: ['jvm', 'gc'],
+        evidence: `gc.fullGcCount=${gc.fullGcCount}, jvm.hasHeapDump=false`,
+        why: '一旦恶化为 OOM，现场内存快照无法保留，难以定位泄漏对象链。',
+        action: '补充 -XX:+HeapDumpOnOutOfMemoryError 与独立的 HeapDumpPath 存储挂载。',
+      });
+    }
+  }
+
+  // 10. Spring Boot 3.x dependency vs JDK < 17 image/flags
+  if (deps?.springBootMajor != null && deps.springBootMajor >= 3) {
+    const badJdk =
+      (docker?.jdkMajorHint != null && docker.jdkMajorHint < 17) ||
+      (jvm?.detectedJdkTarget != null && jvm.detectedJdkTarget < 17);
+    if (badJdk) {
+      const nodes: DiagnosticNodeId[] = ['deps'];
+      if (docker?.jdkMajorHint != null && docker.jdkMajorHint < 17) nodes.push('docker');
+      if (jvm?.detectedJdkTarget != null && jvm.detectedJdkTarget < 17) nodes.push('jvm');
+      conflicts.push({
+        id: 'cross-deps-boot3-jdk',
+        severity: 'critical',
+        title: 'Spring Boot 3.x 依赖与 JDK < 17 环境/参数不兼容',
+        nodes,
+        evidence: `springBootMajor=${deps.springBootMajor}, dockerJdk=${docker?.jdkMajorHint ?? 'unset'}, jvmTarget=${jvm?.detectedJdkTarget ?? 'unset'}`,
+        why: 'Spring Boot 3 最低要求 Java 17 字节码与运行时，使用 JDK 8/11 镜像或已移除的旧 JVM 参数均无法正常启动。',
+        action: '将 Dockerfile 基础镜像升级为 JDK 17/21，并清理旧版 JVM 选项。',
+      });
+    }
+  }
+
+  // 11. MQ Kafka poll batch × downstream timeout > max.poll.interval.ms
+  if (mq?.maxPollRecords && mq.maxPollIntervalMs && timeout?.serviceReadTimeoutMs) {
+    const worstBatchMs = mq.maxPollRecords * timeout.serviceReadTimeoutMs;
+    if (worstBatchMs > mq.maxPollIntervalMs) {
+      conflicts.push({
+        id: 'cross-mq-timeout-rebalance',
+        severity: 'critical',
+        title: 'Kafka 单批最坏处理耗时超过 max.poll.interval.ms，存在 Rebalance 风暴风险',
+        nodes: ['mq', 'timeout'],
+        evidence: `${mq.maxPollRecords} 条 × ${timeout.serviceReadTimeoutMs}ms = ${worstBatchMs}ms > max.poll.interval.ms(${mq.maxPollIntervalMs}ms)`,
+        why: '下游接口一旦接近超时边界，单个消费线程在批处理完毕前就会错过 poll 周期，被 Broker 移出消费组引发反复重平衡与重复消费。',
+        action: '降低 max-poll-records、缩短下游读取超时，或按实测耗时合理放宽 max.poll.interval.ms。',
+      });
+    }
+  }
+
+  // 12. MQ active consumer + Spring graceful shutdown disabled
+  if (mq && mq.broker !== 'unknown' && spring && !spring.gracefulEnabled) {
+    conflicts.push({
+      id: 'cross-mq-spring-grace',
+      severity: 'warn',
+      title: '存在活跃 MQ 消费配置，但 Spring 未开启优雅停机',
+      nodes: ['mq', 'spring'],
+      evidence: `broker=${mq.broker}, spring.gracefulEnabled=false`,
+      why: '滚动发布时消费端可能在中途直接中断业务事务或来不及提交 ack，造成重复消费与短暂积压。',
+      action: '在 application.yml 开启 server.shutdown: graceful，确保监听容器有足够时间完成在途消息处理。',
     });
   }
 
@@ -325,6 +464,25 @@ export function projectToSanitizedSnapshot(
       ...(report.facts.ddl ? { ddlLockingCount: report.facts.ddl.lockingDdlCount } : {}),
       ...(report.facts.explain ? { explainFullScanCount: report.facts.explain.fullScanCount } : {}),
       ...(report.facts.jstack ? { jstackDeadlockCount: report.facts.jstack.deadlockCount } : {}),
+      ...(report.facts.docker ? { dockerJdkMajor: report.facts.docker.jdkMajorHint } : {}),
+      ...(report.facts.jvm
+        ? {
+            jvmXmxMi: report.facts.jvm.xmxMi,
+            jvmMaxRamPct: report.facts.jvm.maxRamPercentage,
+          }
+        : {}),
+      ...(report.facts.deps
+        ? {
+            depsCount: report.facts.deps.dependencyCount,
+            depsCriticalBaselineCount: report.facts.deps.criticalBaselineCount,
+          }
+        : {}),
+      ...(report.facts.mq
+        ? {
+            mqMaxPollRecords: report.facts.mq.maxPollRecords,
+            mqPrefetch: report.facts.mq.prefetch,
+          }
+        : {}),
     },
   };
 }

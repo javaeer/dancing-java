@@ -6,11 +6,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeDdl, buildDdlMarkdownReport, buildDdlNodeSummary } from '../src/lib/ddlAnalyzer.ts';
+import { analyzeDependencies, buildDepsMarkdownReport, buildDepsNodeSummary } from '../src/lib/depsAnalyzer.ts';
+import { analyzeDockerfile, buildDockerMarkdownReport, buildDockerNodeSummary } from '../src/lib/dockerAnalyzer.ts';
 import { analyzeExplain, buildExplainMarkdownReport, buildExplainSanitizedSummary } from '../src/lib/explainAnalyzer.ts';
 import { analyzeGcLog, buildGcMarkdownReport, buildGcNodeSummary } from '../src/lib/gcLogAnalyzer.ts';
 import { analyzeJstack, buildJstackMarkdownReport } from '../src/lib/jstackAnalyzer.ts';
+import { analyzeJvmFlags, buildJvmMarkdownReport, buildJvmNodeSummary } from '../src/lib/jvmFlagsAnalyzer.ts';
 import { analyzeK8sYaml, buildMarkdownReport } from '../src/lib/k8sAnalyzer.ts';
 import { buildSanitizedSummary } from '../src/lib/k8sPatcher.ts';
+import { analyzeMqConfig, buildMqMarkdownReport, buildMqNodeSummary } from '../src/lib/mqConfigAnalyzer.ts';
 import {
   buildPreflightMarkdownReport,
   buildPreflightSanitizedSummary,
@@ -33,9 +37,9 @@ function usage(): never {
       '用法:',
       '  tsx scripts/dj-check.ts <manifest.yaml> [选项]                  # 兼容旧版默认 K8s 模式',
       '  tsx scripts/dj-check.ts <subcommand> <file> [选项]              # 单节点检查',
-      '  tsx scripts/dj-check.ts all [--k8s=...] [--spring=...] ...      # 多节点联合体检',
+      '  tsx scripts/dj-check.ts all [--k8s=...] [--spring=...] [--docker=...] ...  # 多节点联合体检',
       '',
-      '子命令: k8s | spring | timeout | gc | ddl | explain | jstack | all',
+      '子命令: k8s | spring | docker | jvm | deps | timeout | mq | gc | ddl | explain | jstack | all',
       '',
       '选项:',
       '  --format=text|md|json   输出格式（默认 text，脱敏摘要）',
@@ -68,7 +72,20 @@ function exitByCounts(hasError: boolean, critical: number, warn: number, strict:
   process.exit(0);
 }
 
-const KNOWN_SUBCOMMANDS = new Set(['k8s', 'spring', 'timeout', 'gc', 'ddl', 'explain', 'jstack', 'all']);
+const KNOWN_SUBCOMMANDS = new Set([
+  'k8s',
+  'spring',
+  'docker',
+  'jvm',
+  'deps',
+  'timeout',
+  'mq',
+  'gc',
+  'ddl',
+  'explain',
+  'jstack',
+  'all',
+]);
 const rawArgs = process.argv.slice(2);
 if (rawArgs.length === 0) usage();
 
@@ -88,13 +105,17 @@ if (subcmd === 'all') {
 
   const springFile = readFlag(rawArgs, '--spring=');
   const k8sFile = readFlag(rawArgs, '--k8s=');
+  const dockerFile = readFlag(rawArgs, '--docker=');
+  const jvmFile = readFlag(rawArgs, '--jvm=');
+  const depsFile = readFlag(rawArgs, '--deps=');
   const timeoutFile = readFlag(rawArgs, '--timeout=');
+  const mqFile = readFlag(rawArgs, '--mq=');
   const gcFile = readFlag(rawArgs, '--gc=');
   const ddlFile = readFlag(rawArgs, '--ddl=');
   const explainFile = readFlag(rawArgs, '--explain=');
   const jstackFile = readFlag(rawArgs, '--jstack=');
 
-  if (![springFile, k8sFile, timeoutFile, gcFile, ddlFile, explainFile, jstackFile].some(Boolean)) {
+  if (![springFile, k8sFile, dockerFile, jvmFile, depsFile, timeoutFile, mqFile, gcFile, ddlFile, explainFile, jstackFile].some(Boolean)) {
     usage();
   }
 
@@ -146,11 +167,39 @@ if (subcmd === 'all') {
     }
   }
 
+  if (dockerFile) {
+    const dk = analyzeDockerfile(readFileOrFail(dockerFile));
+    summaries.docker = buildDockerNodeSummary(dk);
+    if (dk.facts) facts.docker = dk.facts;
+    if (summaries.docker.hasError) hasParseErr = true;
+  }
+
+  if (jvmFile) {
+    const jv = analyzeJvmFlags(readFileOrFail(jvmFile));
+    summaries.jvm = buildJvmNodeSummary(jv);
+    if (jv.facts) facts.jvm = jv.facts;
+    if (summaries.jvm.hasError) hasParseErr = true;
+  }
+
+  if (depsFile) {
+    const dp = analyzeDependencies(readFileOrFail(depsFile));
+    summaries.deps = buildDepsNodeSummary(dp);
+    if (dp.facts) facts.deps = dp.facts;
+    if (summaries.deps.hasError) hasParseErr = true;
+  }
+
   if (timeoutFile) {
     const parsed = JSON.parse(readFileOrFail(timeoutFile)) as TimeoutChainInput;
     const to = analyzeTimeoutChain(parsed);
     summaries.timeout = buildTimeoutNodeSummary(to);
     facts.timeout = to.facts;
+  }
+
+  if (mqFile) {
+    const mq = analyzeMqConfig(readFileOrFail(mqFile));
+    summaries.mq = buildMqNodeSummary(mq);
+    if (mq.facts) facts.mq = mq.facts;
+    if (summaries.mq.hasError) hasParseErr = true;
   }
 
   if (gcFile) {
@@ -257,12 +306,40 @@ switch (subcmd) {
     else console.log(JSON.stringify(buildSpringNodeSummary(result), null, 2));
     exitByCounts(result.notices.some((n) => n.level === 'error'), result.counts.critical, result.counts.warn, strict);
   }
+  case 'docker': {
+    const result = analyzeDockerfile(content);
+    if (format === 'json') console.log(JSON.stringify(result, null, 2));
+    else if (format === 'md') console.log(buildDockerMarkdownReport(result));
+    else console.log(JSON.stringify(buildDockerNodeSummary(result), null, 2));
+    exitByCounts(result.notices.some((n) => n.level === 'error'), result.counts.critical, result.counts.warn, strict);
+  }
+  case 'jvm': {
+    const result = analyzeJvmFlags(content);
+    if (format === 'json') console.log(JSON.stringify(result, null, 2));
+    else if (format === 'md') console.log(buildJvmMarkdownReport(result));
+    else console.log(JSON.stringify(buildJvmNodeSummary(result), null, 2));
+    exitByCounts(result.notices.some((n) => n.level === 'error'), result.counts.critical, result.counts.warn, strict);
+  }
+  case 'deps': {
+    const result = analyzeDependencies(content);
+    if (format === 'json') console.log(JSON.stringify(result, null, 2));
+    else if (format === 'md') console.log(buildDepsMarkdownReport(result));
+    else console.log(JSON.stringify(buildDepsNodeSummary(result), null, 2));
+    exitByCounts(result.notices.some((n) => n.level === 'error'), result.counts.critical, result.counts.warn, strict);
+  }
   case 'timeout': {
     const result = analyzeTimeoutChain(JSON.parse(content) as TimeoutChainInput);
     if (format === 'json') console.log(JSON.stringify(result, null, 2));
     else if (format === 'md') console.log(buildTimeoutMarkdownReport(result));
     else console.log(JSON.stringify(buildTimeoutNodeSummary(result), null, 2));
     exitByCounts(false, result.counts.critical, result.counts.warn, strict);
+  }
+  case 'mq': {
+    const result = analyzeMqConfig(content);
+    if (format === 'json') console.log(JSON.stringify(result, null, 2));
+    else if (format === 'md') console.log(buildMqMarkdownReport(result));
+    else console.log(JSON.stringify(buildMqNodeSummary(result), null, 2));
+    exitByCounts(result.notices.some((n) => n.level === 'error'), result.counts.critical, result.counts.warn, strict);
   }
   case 'gc': {
     const result = analyzeGcLog(content);
