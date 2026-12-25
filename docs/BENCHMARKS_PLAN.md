@@ -5,9 +5,9 @@
 ## 1. 当前状态
 
 - **14 条确定性 K8s + JVM + Spring 规则**：均基于公开规范（Kubernetes Pod Lifecycle / ConfigMap / SecurityContext、OpenJDK 容器感知与 DNS 缓存属性、Spring Boot Graceful Shutdown）推导。
-- **十一大纯前端诊断工作台**：覆盖 Spring 配置、K8s/JVM/Spring YAML、Dockerfile、JVM 启动参数、Maven/Gradle/Version Catalog 依赖、全链路超时预算、MQ 配置、GC 日志、`jstack`、MySQL DDL 与 `EXPLAIN`，全部在浏览器本地按需分包执行，原始输入不上传且不写入 `localStorage`。
-- **本地与 CI 校验链路**：`scripts/dj-check.ts`（2.0）通过共享适配层 `src/lib/nodeReportAdapters.ts` 复用规则引擎，已在日常 PR CI 中校验全部 **11/11** 洁净 Fixture（`--strict`）以及 `scan examples/fixtures --format=sarif --strict`。
-- **B1–B9 自动化验证工作流**：`.github/workflows/verify-rules.yml` 已编写完毕（支持 `workflow_dispatch` 手动触发与每月定时执行，不拖慢日常 PR CI）。**当前状态：待首次 GitHub Actions 实跑归档，文档与页面均不填写任何预设数值。**
+- **十二大纯前端诊断工作台**：覆盖 Spring 配置、K8s/JVM/Spring YAML、Dockerfile、JVM 启动参数、Maven/Gradle/Version Catalog 依赖、全链路超时预算、MQ 配置、GC 日志、`jstack`、MySQL DDL、`EXPLAIN` 与 Java 源码静态体检，全部在浏览器本地按需分包执行，原始输入不上传且不写入 `localStorage`。
+- **本地与 CI 校验链路**：`scripts/dj-check.ts`（2.0）通过共享适配层 `src/lib/nodeReportAdapters.ts` 复用规则引擎，已在日常 PR CI 中校验全部 **12/12** 洁净 Fixture（`--strict`）、`scan examples/fixtures --format=sarif|bundle --strict`，以及脱离 `node_modules` 的独立打包文件 `dist-cli/dj-check.mjs`。
+- **B1–B9 自动化验证工作流与本地复跑**：`.github/workflows/verify-rules.yml`（支持 `workflow_dispatch` 手动触发与每月定时执行）已修复 B8 MySQL 8 `\G` 转义与就绪检测问题，并提供本地复跑脚本 [`scripts/verify-local.sh`](../scripts/verify-local.sh) 与归档目录 [`docs/evidence/README.md`](./evidence/README.md)。**当前状态：待首次 GitHub Actions 实跑归档，文档与页面均不填写任何预设数值。**
 
 ## 2. GitHub Actions 可复现验证矩阵（`verify-rules.yml`）
 

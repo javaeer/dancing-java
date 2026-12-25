@@ -34,10 +34,14 @@ jobs:
           npm run lint
           npm run build:cli
 
-      - name: Package standalone CLI tarball
+      - name: Package & smoke-test standalone CLI tarball
         run: |
-          mkdir -p release-assets
+          mkdir -p release-assets /tmp/dj-release-smoke
           tar -czf "release-assets/dj-check-${GITHUB_REF_NAME}.tar.gz" dist-cli/dj-check.mjs LICENSE NOTICE CHANGELOG.md README.md
+          tar -xzf "release-assets/dj-check-${GITHUB_REF_NAME}.tar.gz" -C /tmp/dj-release-smoke
+          node /tmp/dj-release-smoke/dist-cli/dj-check.mjs scan examples/fixtures --format=sarif --strict > /tmp/dj-release-smoke/out.sarif
+          grep -q '"version": "2.1.0"' /tmp/dj-release-smoke/out.sarif
+          rm -rf /tmp/dj-release-smoke
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

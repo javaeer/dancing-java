@@ -47,8 +47,13 @@ jobs:
           npx tsx scripts/dj-check.ts scan examples/fixtures --format=sarif --strict > /tmp/dj-sarif.json && grep -q '"version": "2.1.0"' /tmp/dj-sarif.json
           npx tsx scripts/dj-check.ts scan examples/fixtures --format=bundle --service=smoke --app-version=v9.0.0 --strict > /tmp/dj-bundle.json && grep -q '"serviceName": "smoke"' /tmp/dj-bundle.json
 
-      - name: Build standalone CLI bundle
-        run: npm run build:cli
+      - name: Build standalone CLI bundle & smoke test without node_modules
+        run: |
+          npm run build:cli
+          cp dist-cli/dj-check.mjs /tmp/dj-standalone.mjs
+          node /tmp/dj-standalone.mjs scan examples/fixtures --format=sarif --strict > /tmp/dj-standalone-sarif.json
+          grep -q '"version": "2.1.0"' /tmp/dj-standalone-sarif.json
+          rm -f /tmp/dj-standalone.mjs /tmp/dj-standalone-sarif.json
 
       - name: Run unit tests (Vitest)
         run: npm test

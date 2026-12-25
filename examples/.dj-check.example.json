@@ -1,0 +1,21 @@
+{
+  "strict": true,
+  "stripTables": true,
+  "springGraceSec": 25,
+  "poolAwaitSec": 15,
+  "ignoreFile": "examples/.dj-check-ignore.example.json",
+  "files": {
+    "k8s": "examples/fixtures/clean-deployment.yaml",
+    "spring": "examples/fixtures/application-clean.yml",
+    "docker": "examples/fixtures/Dockerfile.clean",
+    "jvm": "examples/fixtures/jvm-flags-clean.txt",
+    "deps": "examples/fixtures/pom-clean.xml",
+    "timeout": "examples/fixtures/timeout-chain-clean.json",
+    "mq": "examples/fixtures/mq-clean.yml",
+    "gc": "examples/fixtures/gc-clean.log",
+    "jstack": "examples/fixtures/jstack-clean.txt",
+    "ddl": "examples/fixtures/V1__clean_orders.sql",
+    "explain": "examples/fixtures/explain-clean.txt",
+    "java": "examples/fixtures/CleanOrderService.java"
+  }
+}

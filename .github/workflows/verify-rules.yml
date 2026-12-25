@@ -163,23 +163,32 @@ jobs:
       - name: B8 - Verify ALGORITHM=INSTANT vs ALGORITHM=COPY behavior on MySQL 8.0
         run: |
           set -euo pipefail
+          trap 'docker rm -f b8-mysql >/dev/null 2>&1 || true' EXIT
           docker run -d --name b8-mysql -e MYSQL_ROOT_PASSWORD=verifypass -e MYSQL_DATABASE=dj_verify mysql:8.0 >/dev/null
-          for i in $(seq 1 30); do
-            if docker exec b8-mysql mysqladmin ping -h 127.0.0.1 -pverifypass --silent >/dev/null 2>&1; then break; fi
+          READY=false
+          for i in $(seq 1 45); do
+            if docker exec b8-mysql mysql -uroot -pverifypass dj_verify -e "SELECT 1;" >/dev/null 2>&1; then
+              READY=true
+              break
+            fi
             sleep 2
           done
+          if [ "$READY" != "true" ]; then
+            echo "MySQL 8.0 did not become ready in time" >&2
+            docker logs b8-mysql >&2 || true
+            exit 1
+          fi
           echo "=== B8: MySQL 8.0 version & DDL ALGORITHM check ===" | tee evidence/b8-mysql-ddl-algo.txt
-          docker exec b8-mysql mysql -uroot -pverifypass dj_verify -e "
+          docker exec -i b8-mysql mysql -uroot -pverifypass dj_verify <<'SQL' >> evidence/b8-mysql-ddl-algo.txt 2>&1
             SELECT VERSION();
             CREATE TABLE orders (id BIGINT PRIMARY KEY, status VARCHAR(16)) ENGINE=InnoDB;
             INSERT INTO orders VALUES (1, 'NEW'), (2, 'PAID');
             ALTER TABLE orders ADD COLUMN note VARCHAR(64) NULL, ALGORITHM=INSTANT;
             SHOW CREATE TABLE orders\G
-          " >> evidence/b8-mysql-ddl-algo.txt 2>&1
-          docker exec b8-mysql mysql -uroot -pverifypass dj_verify -e "
+          SQL
+          docker exec -i b8-mysql mysql -uroot -pverifypass dj_verify <<'SQL' >> evidence/b8-mysql-ddl-algo.txt 2>&1
             ALTER TABLE orders MODIFY COLUMN status VARCHAR(32), ALGORITHM=COPY;
-          " >> evidence/b8-mysql-ddl-algo.txt 2>&1
-          docker rm -f b8-mysql >/dev/null
+          SQL
 
       - name: Upload B8 raw evidence artifacts
         uses: actions/upload-artifact@v4

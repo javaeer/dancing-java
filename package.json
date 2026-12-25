@@ -38,7 +38,7 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build && tsx scripts/generate-seo.ts",
-    "build:cli": "esbuild scripts/dj-check.ts --bundle --platform=node --format=esm --banner:js=\"#!/usr/bin/env node\" --packages=external --outfile=dist-cli/dj-check.mjs",
+    "build:cli": "esbuild scripts/dj-check.ts --bundle --platform=node --format=esm --banner:js=\"#!/usr/bin/env node\nimport { createRequire as __djCreateRequire } from 'node:module'; const require = __djCreateRequire(import.meta.url);\" --outfile=dist-cli/dj-check.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist dist-cli server.js",
     "lint": "tsc --noEmit",

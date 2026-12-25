@@ -1,9 +1,9 @@
 name: "Dancing Java Pre-flight Check"
-description: "Run pure deterministic Java pre-flight checks across 11 nodes (Spring, K8s, Dockerfile, JVM, Deps, Timeout, MQ, GC, jstack, DDL, EXPLAIN) with optional SARIF output and expiring waivers."
+description: "Run pure deterministic Java pre-flight checks across 12 nodes (Spring, K8s, Dockerfile, JVM, Deps, Timeout, MQ, GC, jstack, DDL, EXPLAIN, Java static check) with optional SARIF/bundle output and expiring waivers."
 
 inputs:
   scan_dir:
-    description: "Directory to auto-discover configuration files"
+    description: "Directory to auto-discover configuration and Java files"
     required: false
     default: "."
   strict:
@@ -11,9 +11,17 @@ inputs:
     required: false
     default: "true"
   format:
-    description: "Output format: text | md | json | sarif"
+    description: "Output format: text | md | json | sarif | bundle"
     required: false
     default: "sarif"
+  service_name:
+    description: "Optional service name label for bundle/trend reports"
+    required: false
+    default: ""
+  app_version:
+    description: "Optional application version label for bundle/trend reports"
+    required: false
+    default: ""
   config_file:
     description: "Optional path to .dj-check.json"
     required: false
@@ -35,6 +43,13 @@ runs:
       run: |
         ARGS=("scan" "${{ inputs.scan_dir }}" "--format=${{ inputs.format }}")
         if [ "${{ inputs.strict }}" = "true" ]; then ARGS+=("--strict"); fi
+        if [ -n "${{ inputs.service_name }}" ]; then ARGS+=("--service=${{ inputs.service_name }}"); fi
+        if [ -n "${{ inputs.app_version }}" ]; then ARGS+=("--app-version=${{ inputs.app_version }}"); fi
         if [ -n "${{ inputs.config_file }}" ]; then ARGS+=("--config=${{ inputs.config_file }}"); fi
         if [ -n "${{ inputs.ignore_file }}" ]; then ARGS+=("--ignore=${{ inputs.ignore_file }}"); fi
-        npx tsx "${{ github.action_path }}/../../../scripts/dj-check.ts" "${ARGS[@]}" > "${{ inputs.output_file }}"
+        STANDALONE="${{ github.action_path }}/../../../dist-cli/dj-check.mjs"
+        if [ -f "$STANDALONE" ]; then
+          node "$STANDALONE" "${ARGS[@]}" > "${{ inputs.output_file }}"
+        else
+          npx tsx "${{ github.action_path }}/../../../scripts/dj-check.ts" "${ARGS[@]}" > "${{ inputs.output_file }}"
+        fi

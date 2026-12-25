@@ -1,0 +1,10 @@
+{
+  "waivers": [
+    {
+      "ruleId": "SPRING-ACTUATOR-EXPOSE",
+      "reason": "示例豁免条目：内网独立管理端口已通过 K8s NetworkPolicy 隔离，计划下个迭代收紧 include 白名单。",
+      "owner": "@platform-owner",
+      "expiresAt": "2027-03-31"
+    }
+  ]
+}
