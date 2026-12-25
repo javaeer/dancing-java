@@ -18,6 +18,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { TOPIC_MAP, type TopicId } from '../data/topics';
+import { SPRING_PATCH_OPTIONS } from '../lib/configPatchers';
 import type { NodeReportSummary, PreflightSeverity, SpringFacts } from '../lib/preflightTypes';
 import {
   MAX_SPRING_BYTES,
@@ -26,6 +27,7 @@ import {
   buildSpringMarkdownReport,
   buildSpringNodeSummary,
 } from '../lib/springConfigAnalyzer';
+import { ConfigPatchPanel } from './ConfigPatchPanel';
 
 interface SpringConfigWorkbenchProps {
   onSelectTopic: (topicId: TopicId) => void;
@@ -390,6 +392,18 @@ export function SpringConfigWorkbench({
           </div>
         </div>
       </div>
+
+      {debounced.trim() && !result.notices.some((n) => n.level === 'error') && (
+        <ConfigPatchPanel
+          raw={input}
+          fileLabel="application.yml"
+          options={SPRING_PATCH_OPTIONS}
+          onApplyFixed={(patched) => {
+            setInput(patched);
+            setActivePresetId('');
+          }}
+        />
+      )}
     </div>
   );
 }

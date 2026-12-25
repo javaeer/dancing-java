@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -13,9 +13,12 @@ import {
   CheckCircle2,
   Download,
   FileJson,
+  FolderUp,
   Play,
+  Printer,
   ShieldCheck,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import {
   buildPreflightMarkdownReport,
@@ -24,7 +27,9 @@ import {
   deleteSanitizedSnapshot,
   diffSnapshots,
   loadSanitizedSnapshots,
+  parseImportedSnapshotJson,
   projectToSanitizedSnapshot,
+  sanitizeReportForExport,
   saveSanitizedSnapshot,
 } from '../lib/preflightEngine';
 import {
@@ -35,10 +40,17 @@ import {
   type SanitizedSnapshot,
 } from '../lib/preflightTypes';
 
+export interface AutoRouteSummaryItem {
+  fileName: string;
+  nodeId: DiagnosticNodeId | null;
+  reason: string;
+}
+
 interface PreflightOverviewProps {
   report: PreflightReport;
   onJumpToNode: (nodeId: DiagnosticNodeId) => void;
-  onLoadDrillPack: () => void;
+  onLoadDrillPack: () => void | Promise<void>;
+  onAutoRouteFiles: (files: Array<{ name: string; content: string }>) => Promise<AutoRouteSummaryItem[]>;
   onClearAll: () => void;
 }
 
@@ -51,6 +63,7 @@ export function PreflightOverview({
   report,
   onJumpToNode,
   onLoadDrillPack,
+  onAutoRouteFiles,
   onClearAll,
 }: PreflightOverviewProps) {
   const [snapshots, setSnapshots] = useState<SanitizedSnapshot[]>(() => loadSanitizedSnapshots());
@@ -60,6 +73,13 @@ export function PreflightOverview({
   const [jsonSaved, setJsonSaved] = useState(false);
   const [summaryCopied, setSummaryCopied] = useState(false);
   const [snapSaved, setSnapSaved] = useState(false);
+  const [stripTableNames, setStripTableNames] = useState(true);
+  const [draggingBatch, setDraggingBatch] = useState(false);
+  const [batchResults, setBatchResults] = useState<AutoRouteSummaryItem[]>([]);
+  const [snapError, setSnapError] = useState<string | null>(null);
+  const [loadingDrill, setLoadingDrill] = useState(false);
+  const batchFileRef = useRef<HTMLInputElement | null>(null);
+  const snapFileRef = useRef<HTMLInputElement | null>(null);
 
   const activeCompare = useMemo(
     () => snapshots.find((s) => s.id === compareId) ?? null,
@@ -71,8 +91,34 @@ export function PreflightOverview({
     [activeCompare, report]
   );
 
+  const exportableReport = useMemo(
+    () => sanitizeReportForExport(report, { stripTableNames }),
+    [report, stripTableNames]
+  );
+
+  const handleBatchFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const loaded: Array<{ name: string; content: string }> = [];
+    for (const file of Array.from(fileList).slice(0, 20)) {
+      if (file.size > 1024 * 1024) {
+        loaded.push({ name: file.name, content: '' });
+        continue;
+      }
+      const text = await file.text();
+      loaded.push({ name: file.name, content: text });
+    }
+    const summary = await onAutoRouteFiles(loaded);
+    setBatchResults(summary);
+  };
+
+  const handleDropBatch = async (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDraggingBatch(false);
+    await handleBatchFiles(e.dataTransfer.files);
+  };
+
   const handleExportMd = () => {
-    const md = buildPreflightMarkdownReport(report);
+    const md = buildPreflightMarkdownReport(exportableReport);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -85,7 +131,7 @@ export function PreflightOverview({
   };
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8' });
+    const blob = new Blob([JSON.stringify(exportableReport, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -94,6 +140,34 @@ export function PreflightOverview({
     URL.revokeObjectURL(url);
     setJsonSaved(true);
     window.setTimeout(() => setJsonSaved(false), 1500);
+  };
+
+  const handleExportSnapshotJson = (snap: SanitizedSnapshot) => {
+    const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dj-snapshot-${snap.id}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportSnapshot = async (file: File | null) => {
+    if (!file) return;
+    setSnapError(null);
+    if (file.size > 64 * 1024) {
+      setSnapError('快照 JSON 文件过大（上限 64KB）。');
+      return;
+    }
+    const text = await file.text();
+    const { snapshot, error } = parseImportedSnapshotJson(text);
+    if (!snapshot) {
+      setSnapError(error ?? '快照格式无效。');
+      return;
+    }
+    const updated = saveSanitizedSnapshot(snapshot);
+    setSnapshots(updated);
+    setCompareId(snapshot.id);
   };
 
   const handleCopySanitized = async () => {
@@ -150,14 +224,22 @@ export function PreflightOverview({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
           <button
             type="button"
-            onClick={onLoadDrillPack}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-xs font-semibold text-[#1D4ED8] whitespace-nowrap cursor-pointer"
+            disabled={loadingDrill}
+            onClick={async () => {
+              setLoadingDrill(true);
+              try {
+                await onLoadDrillPack();
+              } finally {
+                setLoadingDrill(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] disabled:opacity-50 text-xs font-semibold text-[#1D4ED8] whitespace-nowrap cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
-            载入联合演练包
+            {loadingDrill ? '载入中…' : '载入联合演练包'}
           </button>
           <button
             type="button"
@@ -167,6 +249,15 @@ export function PreflightOverview({
           >
             {summaryCopied ? <Check className="w-3.5 h-3.5 text-[#0F766E]" /> : <ShieldCheck className="w-3.5 h-3.5 text-[#0F766E]" />}
             {summaryCopied ? '已复制摘要' : '复制脱敏摘要'}
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            disabled={report.checkedNodeCount === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] disabled:opacity-40 text-xs font-semibold text-[#334155] whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            打印签核单
           </button>
           <button
             type="button"
@@ -186,6 +277,71 @@ export function PreflightOverview({
             {mdSaved ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
             {mdSaved ? '已导出' : '导出体检单'}
           </button>
+        </div>
+      </div>
+
+      {/* Smart Multi-File Auto-Router Dropzone */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDraggingBatch(true);
+        }}
+        onDragLeave={() => setDraggingBatch(false)}
+        onDrop={handleDropBatch}
+        className={`bg-white border border-dashed rounded-lg px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors print:hidden ${
+          draggingBatch ? 'border-[#1D4ED8] bg-[#EFF6FF]/60' : 'border-[#CBD5E1]'
+        }`}
+      >
+        <div className="space-y-0.5 text-xs">
+          <div className="font-semibold text-[#0F172A] flex items-center gap-1.5">
+            <FolderUp className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+            智能多文件拖入分流（一次拖入多个文件，自动分发至对应节点）
+          </div>
+          <div className="text-[11px] text-[#64748B]">
+            支持 Dockerfile · pom.xml · build.gradle · libs.versions.toml · application.yml · deployment.yaml · V1.sql · gc.log · jstack.txt · EXPLAIN
+          </div>
+          {batchResults.length > 0 && (
+            <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+              {batchResults.map((item, idx) => (
+                <span
+                  key={`${item.fileName}-${idx}`}
+                  className={item.nodeId ? 'text-[#0F766E] font-medium' : 'text-[#B45309]'}
+                >
+                  {item.fileName} → {item.nodeId ? DIAGNOSTIC_NODE_META[item.nodeId].shortLabel : '未识别'}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0 text-xs">
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#475569] cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={stripTableNames}
+              onChange={(e) => setStripTableNames(e.target.checked)}
+              className="accent-[#1D4ED8]"
+            />
+            导出时隐去表名
+          </label>
+          <button
+            type="button"
+            onClick={() => batchFileRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#E2E6EC] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155] whitespace-nowrap cursor-pointer"
+          >
+            <FolderUp className="w-3.5 h-3.5" />
+            选择多文件
+          </button>
+          <input
+            ref={batchFileRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={async (e) => {
+              await handleBatchFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
         </div>
       </div>
 
@@ -381,8 +537,31 @@ export function PreflightOverview({
               {snapSaved ? <Check className="w-3.5 h-3.5" /> : <BookmarkPlus className="w-3.5 h-3.5" />}
               {snapSaved ? '已保存' : '保存脱敏快照'}
             </button>
+            <button
+              type="button"
+              onClick={() => snapFileRef.current?.click()}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#E2E6EC] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#334155] whitespace-nowrap cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              导入快照
+            </button>
+            <input
+              ref={snapFileRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={async (e) => {
+                await handleImportSnapshot(e.target.files?.[0] ?? null);
+                e.target.value = '';
+              }}
+            />
           </div>
         </div>
+        {snapError && (
+          <div className="px-5 py-2 bg-[#FEF2F2] border-b border-[#FECACA] text-xs text-[#B91C1C]">
+            {snapError}
+          </div>
+        )}
 
         {snapshots.length === 0 ? (
           <div className="px-5 py-8 text-center text-xs text-[#64748B]">
@@ -441,6 +620,14 @@ export function PreflightOverview({
                     </span>
                     <button
                       type="button"
+                      onClick={() => handleExportSnapshotJson(s)}
+                      aria-label={`导出快照 ${s.label}`}
+                      className="text-[11px] text-[#475569] hover:text-[#1D4ED8] cursor-pointer whitespace-nowrap"
+                    >
+                      导出
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleDeleteSnapshot(s.id)}
                       aria-label={`删除快照 ${s.label}`}
                       className="p-1 text-[#94A3B8] hover:text-[#B91C1C] cursor-pointer"
@@ -452,8 +639,8 @@ export function PreflightOverview({
               );
             })}
 
-            <div className="px-5 py-2 bg-[#F8FAFC]/60 flex items-center justify-between text-[11px] text-[#64748B]">
-              <span>数据仅存于当前浏览器 localStorage，点击右侧可立即彻底清除</span>
+            <div className="px-5 py-2 bg-[#F8FAFC]/60 flex items-center justify-between text-[11px] text-[#64748B] print:hidden">
+              <span>快照经白名单校验后仅存于当前浏览器 localStorage，点击右侧可立即彻底清除</span>
               <button
                 type="button"
                 onClick={handleClearSnapshots}
@@ -467,11 +654,11 @@ export function PreflightOverview({
       </div>
 
       {/* CLI Quick Line */}
-      <div className="text-[11.5px] text-[#64748B] flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span>本地 / CI 复用：</span>
-        <code className="font-mono text-[#334155]">npm run check:preflight -- --k8s=deploy.yaml --spring=application.yml --ddl=V1.sql</code>
+      <div className="text-[11.5px] text-[#64748B] flex flex-wrap items-center gap-x-3 gap-y-1 print:hidden">
+        <span>本地 / CI 自动扫描：</span>
+        <code className="font-mono text-[#334155]">npx tsx scripts/dj-check.ts scan . --format=sarif</code>
         <span aria-hidden="true">·</span>
-        <span>规则均基于公开规范推导，B1–B5 容器实证见 verify-rules.yml（待首次实跑归档）。</span>
+        <span>规则均基于公开规范推导，B1–B9 实证工作流见 verify-rules.yml（待首次实跑归档）。</span>
       </div>
     </div>
   );

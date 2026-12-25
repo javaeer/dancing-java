@@ -6,7 +6,10 @@ import {
   createInitialNodeSummaries,
   diffSnapshots,
   evaluateCrossNodeConflicts,
+  parseImportedSnapshotJson,
   projectToSanitizedSnapshot,
+  sanitizeReportForExport,
+  validateAndSanitizeSnapshot,
 } from '../src/lib/preflightEngine';
 import type { ExtractedFacts } from '../src/lib/preflightTypes';
 
@@ -213,5 +216,58 @@ describe('Pre-flight cross-node engine & sanitized snapshot store', () => {
     expect(ids.has('cross-deps-boot3-jdk')).toBe(true);
     expect(ids.has('cross-mq-timeout-rebalance')).toBe(true);
     expect(ids.has('cross-mq-spring-grace')).toBe(true);
+  });
+
+  it('rejects malformed or injected fields on snapshot import and strips table names when requested', () => {
+    expect(parseImportedSnapshotJson('{bad-json').snapshot).toBeNull();
+    expect(parseImportedSnapshotJson('{"foo":"bar"}').snapshot).toBeNull();
+
+    const sanitized = validateAndSanitizeSnapshot({
+      id: 'snap_test',
+      label: 'imported',
+      savedAt: '2026-12-24T00:00:00Z',
+      checkedNodeCount: 2,
+      counts: { critical: 1, warn: 0, info: 0 },
+      rawSecret: 'SHOULD_BE_DROPPED',
+      findings: [{ title: 'raw leak' }],
+      conflictIds: ['cross-shutdown-gap', 'invalid space id!'],
+      metrics: {
+        k8sGraceSec: 30,
+        evilKey: 'DROP_ME',
+      },
+    });
+    expect(sanitized).not.toBeNull();
+    expect(JSON.stringify(sanitized)).not.toContain('SHOULD_BE_DROPPED');
+    expect(JSON.stringify(sanitized)).not.toContain('raw leak');
+    expect(JSON.stringify(sanitized)).not.toContain('evilKey');
+    expect(sanitized?.conflictIds).toEqual(['cross-shutdown-gap']);
+    expect(sanitized?.metrics.k8sGraceSec).toBe(30);
+
+    const summaries = createInitialNodeSummaries();
+    summaries.ddl = {
+      nodeId: 'ddl',
+      status: 'risk',
+      counts: { critical: 0, warn: 1, info: 0 },
+      passedRuleCount: 3,
+      totalRuleCount: 4,
+      headline: 'ddl',
+      findings: [
+        { ruleId: 'ddl-lock', severity: 'warn', group: '锁表', location: 'orders_secret_table', title: '锁表风险' },
+      ],
+      hasError: false,
+    };
+    const report = buildUnifiedPreflightReport(
+      summaries,
+      {
+        ddl: { statementCount: 1, lockingDdlCount: 1, tableNames: ['orders_secret_table'] },
+        explain: { rowCount: 1, fullScanCount: 1, hasJoinBuffer: false, coveringCount: 0, tableNames: ['pay_secret'] },
+      },
+      []
+    );
+    const stripped = sanitizeReportForExport(report, { stripTableNames: true });
+    expect(stripped.facts.ddl?.tableNames).toEqual(['<table_1>']);
+    expect(stripped.facts.explain?.tableNames).toEqual(['<table_1>']);
+    expect(stripped.nodes.ddl.findings[0].location).toBe('<redacted>');
+    expect(JSON.stringify(stripped)).not.toContain('orders_secret_table');
   });
 });

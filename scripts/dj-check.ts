@@ -9,20 +9,24 @@ import { analyzeDdl, buildDdlMarkdownReport, buildDdlNodeSummary } from '../src/
 import { analyzeDependencies, buildDepsMarkdownReport, buildDepsNodeSummary } from '../src/lib/depsAnalyzer.ts';
 import { analyzeDockerfile, buildDockerMarkdownReport, buildDockerNodeSummary } from '../src/lib/dockerAnalyzer.ts';
 import { analyzeExplain, buildExplainMarkdownReport, buildExplainSanitizedSummary } from '../src/lib/explainAnalyzer.ts';
+import { detectNodeForFile } from '../src/lib/fileAutoRouter.ts';
 import { analyzeGcLog, buildGcMarkdownReport, buildGcNodeSummary } from '../src/lib/gcLogAnalyzer.ts';
 import { analyzeJstack, buildJstackMarkdownReport } from '../src/lib/jstackAnalyzer.ts';
 import { analyzeJvmFlags, buildJvmMarkdownReport, buildJvmNodeSummary } from '../src/lib/jvmFlagsAnalyzer.ts';
 import { analyzeK8sYaml, buildMarkdownReport } from '../src/lib/k8sAnalyzer.ts';
 import { buildSanitizedSummary } from '../src/lib/k8sPatcher.ts';
 import { analyzeMqConfig, buildMqMarkdownReport, buildMqNodeSummary } from '../src/lib/mqConfigAnalyzer.ts';
+import { adaptExplainResult, adaptJstackResult, adaptK8sResult } from '../src/lib/nodeReportAdapters.ts';
 import {
   buildPreflightMarkdownReport,
   buildPreflightSanitizedSummary,
   buildUnifiedPreflightReport,
   createInitialNodeSummaries,
   evaluateCrossNodeConflicts,
+  sanitizeReportForExport,
 } from '../src/lib/preflightEngine.ts';
-import type { ExtractedFacts } from '../src/lib/preflightTypes.ts';
+import { applyWaivers, buildSarifReport, type WaiverEntry } from '../src/lib/preflightSarif.ts';
+import type { DiagnosticNodeId, ExtractedFacts } from '../src/lib/preflightTypes.ts';
 import { analyzeSpringConfig, buildSpringMarkdownReport, buildSpringNodeSummary } from '../src/lib/springConfigAnalyzer.ts';
 import {
   analyzeTimeoutChain,
@@ -31,21 +35,34 @@ import {
   type TimeoutChainInput,
 } from '../src/lib/timeoutBudgetAnalyzer.ts';
 
+interface DjCheckConfig {
+  files?: Partial<Record<DiagnosticNodeId, string>>;
+  strict?: boolean;
+  stripTables?: boolean;
+  springGraceSec?: number;
+  poolAwaitSec?: number;
+  ignoreFile?: string;
+}
+
 function usage(): never {
   console.error(
     [
       '用法:',
-      '  tsx scripts/dj-check.ts <manifest.yaml> [选项]                  # 兼容旧版默认 K8s 模式',
-      '  tsx scripts/dj-check.ts <subcommand> <file> [选项]              # 单节点检查',
+      '  tsx scripts/dj-check.ts <manifest.yaml> [选项]                             # 兼容旧版默认 K8s 模式',
+      '  tsx scripts/dj-check.ts <subcommand> <file> [选项]                         # 单节点检查',
       '  tsx scripts/dj-check.ts all [--k8s=...] [--spring=...] [--docker=...] ...  # 多节点联合体检',
+      '  tsx scripts/dj-check.ts scan [dir] [选项]                                  # 自动发现目录文件并联合体检',
       '',
-      '子命令: k8s | spring | docker | jvm | deps | timeout | mq | gc | ddl | explain | jstack | all',
+      '子命令: k8s | spring | docker | jvm | deps | timeout | mq | gc | ddl | explain | jstack | all | scan',
       '',
       '选项:',
-      '  --format=text|md|json   输出格式（默认 text，脱敏摘要）',
-      '  --strict                命中高危(warn)也返回非 0 退出码',
-      '  --spring-grace=<秒>     覆盖 Spring graceful 停机窗口（默认 25）',
-      '  --pool-await=<秒>       覆盖自定义线程池收尾等待（默认 15）',
+      '  --format=text|md|json|sarif  输出格式（默认 text，脱敏摘要）',
+      '  --strict                     命中高危(warn)也返回非 0 退出码',
+      '  --strip-tables               在 JSON/MD 报告中隐去 DDL/EXPLAIN 表名',
+      '  --config=<file>              读取 .dj-check.json 配置文件',
+      '  --ignore=<file>              读取 .dj-check-ignore.json 豁免清单（过期自动失效）',
+      '  --spring-grace=<秒>          覆盖 Spring graceful 停机窗口（默认 25）',
+      '  --pool-await=<秒>            覆盖自定义线程池收尾等待（默认 15）',
     ].join('\n')
   );
   process.exit(2);
@@ -63,6 +80,71 @@ function readFileOrFail(filePath: string): string {
     process.exit(2);
   }
   return fs.readFileSync(absPath, 'utf-8');
+}
+
+function loadConfig(configPath: string | null): DjCheckConfig {
+  const candidate = configPath ?? (fs.existsSync(path.resolve(process.cwd(), '.dj-check.json')) ? '.dj-check.json' : null);
+  if (!candidate) return {};
+  try {
+    return JSON.parse(readFileOrFail(candidate)) as DjCheckConfig;
+  } catch (err) {
+    console.error(`[dj-check] 配置文件解析失败: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(2);
+  }
+}
+
+function loadWaivers(ignorePath: string | null): WaiverEntry[] {
+  const candidate =
+    ignorePath ?? (fs.existsSync(path.resolve(process.cwd(), '.dj-check-ignore.json')) ? '.dj-check-ignore.json' : null);
+  if (!candidate) return [];
+  try {
+    const parsed = JSON.parse(readFileOrFail(candidate));
+    return Array.isArray(parsed) ? (parsed as WaiverEntry[]) : Array.isArray(parsed?.waivers) ? (parsed.waivers as WaiverEntry[]) : [];
+  } catch (err) {
+    console.error(`[dj-check] 豁免文件解析失败: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(2);
+  }
+}
+
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'target', '.idea', '.vscode', 'coverage']);
+
+function discoverFiles(rootDir: string): Partial<Record<DiagnosticNodeId, string>> {
+  const absRoot = path.resolve(process.cwd(), rootDir);
+  if (!fs.existsSync(absRoot) || !fs.statSync(absRoot).isDirectory()) {
+    console.error(`[dj-check] 目录不存在: ${rootDir}`);
+    process.exit(2);
+  }
+  const found: Partial<Record<DiagnosticNodeId, string>> = {};
+  const queue: Array<{ dir: string; depth: number }> = [{ dir: absRoot, depth: 0 }];
+
+  while (queue.length > 0) {
+    const { dir, depth } = queue.shift()!;
+    if (depth > 4) continue;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const ent of entries) {
+      if (ent.isDirectory()) {
+        if (!SKIP_DIRS.has(ent.name)) queue.push({ dir: path.join(dir, ent.name), depth: depth + 1 });
+        continue;
+      }
+      const fullPath = path.join(dir, ent.name);
+      const stat = fs.statSync(fullPath);
+      if (stat.size === 0 || stat.size > 1024 * 1024) continue;
+      if (!/\.(ya?ml|properties|xml|gradle|kts|toml|sql|json|log|txt|sh|env|dockerfile)$/i.test(ent.name) && !/^dockerfile/i.test(ent.name)) {
+        continue;
+      }
+      const content = fs.readFileSync(fullPath, 'utf-8');
+      const match = detectNodeForFile(ent.name, content);
+      if (match && !found[match.nodeId]) {
+        found[match.nodeId] = path.relative(process.cwd(), fullPath);
+      }
+    }
+  }
+  return found;
 }
 
 function exitByCounts(hasError: boolean, critical: number, warn: number, strict: boolean): never {
@@ -85,204 +167,158 @@ const KNOWN_SUBCOMMANDS = new Set([
   'explain',
   'jstack',
   'all',
+  'scan',
 ]);
+
 const rawArgs = process.argv.slice(2);
 if (rawArgs.length === 0) usage();
 
-const format = (readFlag(rawArgs, '--format=') ?? 'text') as 'text' | 'md' | 'json';
-const strict = rawArgs.includes('--strict');
-const springGraceSec = Number(readFlag(rawArgs, '--spring-grace=') ?? 25);
-const poolAwaitSec = Number(readFlag(rawArgs, '--pool-await=') ?? 15);
+const config = loadConfig(readFlag(rawArgs, '--config='));
+const waivers = loadWaivers(readFlag(rawArgs, '--ignore=') ?? config.ignoreFile ?? null);
+
+const format = (readFlag(rawArgs, '--format=') ?? 'text') as 'text' | 'md' | 'json' | 'sarif';
+const strict = rawArgs.includes('--strict') || Boolean(config.strict);
+const stripTables = rawArgs.includes('--strip-tables') || Boolean(config.stripTables);
+const springGraceSec = Number(readFlag(rawArgs, '--spring-grace=') ?? config.springGraceSec ?? 25);
+const poolAwaitSec = Number(readFlag(rawArgs, '--pool-await=') ?? config.poolAwaitSec ?? 15);
 
 const positional = rawArgs.filter((a) => !a.startsWith('--'));
 const subcmd = KNOWN_SUBCOMMANDS.has(positional[0] ?? '') ? positional[0] : 'k8s';
 const singleFile = KNOWN_SUBCOMMANDS.has(positional[0] ?? '') ? positional[1] : positional[0];
 
-if (subcmd === 'all') {
+function runMultiNode(fileMap: Partial<Record<DiagnosticNodeId, string>>) {
+  if (Object.values(fileMap).filter(Boolean).length === 0) {
+    console.error('[dj-check] 未找到任何可检查的配置文件。');
+    process.exit(2);
+  }
+
   const summaries = createInitialNodeSummaries();
   const facts: ExtractedFacts = {};
   let hasParseErr = false;
 
-  const springFile = readFlag(rawArgs, '--spring=');
-  const k8sFile = readFlag(rawArgs, '--k8s=');
-  const dockerFile = readFlag(rawArgs, '--docker=');
-  const jvmFile = readFlag(rawArgs, '--jvm=');
-  const depsFile = readFlag(rawArgs, '--deps=');
-  const timeoutFile = readFlag(rawArgs, '--timeout=');
-  const mqFile = readFlag(rawArgs, '--mq=');
-  const gcFile = readFlag(rawArgs, '--gc=');
-  const ddlFile = readFlag(rawArgs, '--ddl=');
-  const explainFile = readFlag(rawArgs, '--explain=');
-  const jstackFile = readFlag(rawArgs, '--jstack=');
-
-  if (![springFile, k8sFile, dockerFile, jvmFile, depsFile, timeoutFile, mqFile, gcFile, ddlFile, explainFile, jstackFile].some(Boolean)) {
-    usage();
-  }
-
-  if (springFile) {
-    const sp = analyzeSpringConfig(readFileOrFail(springFile));
+  if (fileMap.spring) {
+    const sp = analyzeSpringConfig(readFileOrFail(fileMap.spring));
     summaries.spring = buildSpringNodeSummary(sp);
     if (sp.facts) facts.spring = sp.facts;
     if (summaries.spring.hasError) hasParseErr = true;
   }
-
-  if (k8sFile) {
-    const k8 = analyzeK8sYaml(readFileOrFail(k8sFile), {
-      springGraceSec: facts.spring?.gracefulEnabled && facts.spring.gracefulTimeoutSec != null
-        ? facts.spring.gracefulTimeoutSec
-        : Number.isFinite(springGraceSec) ? springGraceSec : 25,
+  if (fileMap.k8s) {
+    const k8 = analyzeK8sYaml(readFileOrFail(fileMap.k8s), {
+      springGraceSec:
+        facts.spring?.gracefulEnabled && facts.spring.gracefulTimeoutSec != null
+          ? facts.spring.gracefulTimeoutSec
+          : Number.isFinite(springGraceSec)
+            ? springGraceSec
+            : 25,
       poolAwaitSec: Number.isFinite(poolAwaitSec) ? poolAwaitSec : 15,
     });
-    const pm = k8.memoryBudgets[0] ?? null;
-    const ps = k8.shutdownBudgets[0] ?? null;
-    const k8Err = k8.notices.some((n) => n.level === 'error');
-    if (k8Err) hasParseErr = true;
-    summaries.k8s = {
-      nodeId: 'k8s',
-      status: k8Err ? 'error' : k8.counts.critical > 0 || k8.counts.warn > 0 ? 'risk' : 'pass',
-      counts: k8.counts,
-      passedRuleCount: k8.passedRuleCount,
-      totalRuleCount: k8.totalRuleCount,
-      headline: `${k8.workloadCount} 工作负载 · 停机 ${ps ? `${ps.serialTotalSec}/${ps.gracePeriodSec}s` : '-'}`,
-      findings: k8.findings.map((f) => ({
-        ruleId: f.ruleId,
-        severity: f.severity,
-        group: f.group,
-        location: `${f.workloadName} (第 ${f.line} 行)`,
-        title: f.title,
-      })),
-      hasError: k8Err,
-    };
-    if (k8.workloadCount > 0) {
-      facts.k8s = {
-        workloadCount: k8.workloadCount,
-        terminationGracePeriodSec: ps?.gracePeriodSec ?? null,
-        preStopSec: ps?.preStopSec ?? null,
-        memoryLimitMi: pm?.limitMi ?? null,
-        estimatedHeapMi: pm?.estimatedHeapMi ?? null,
-        replicas: null,
-        headroomMi: pm?.headroomMi ?? null,
-        willSigkill: ps?.willSigkill ?? false,
-      };
-    }
+    const adapted = adaptK8sResult(k8);
+    summaries.k8s = adapted.summary;
+    if (adapted.facts) facts.k8s = adapted.facts;
+    if (adapted.hasError) hasParseErr = true;
   }
-
-  if (dockerFile) {
-    const dk = analyzeDockerfile(readFileOrFail(dockerFile));
+  if (fileMap.docker) {
+    const dk = analyzeDockerfile(readFileOrFail(fileMap.docker));
     summaries.docker = buildDockerNodeSummary(dk);
     if (dk.facts) facts.docker = dk.facts;
     if (summaries.docker.hasError) hasParseErr = true;
   }
-
-  if (jvmFile) {
-    const jv = analyzeJvmFlags(readFileOrFail(jvmFile));
+  if (fileMap.jvm) {
+    const jv = analyzeJvmFlags(readFileOrFail(fileMap.jvm));
     summaries.jvm = buildJvmNodeSummary(jv);
     if (jv.facts) facts.jvm = jv.facts;
     if (summaries.jvm.hasError) hasParseErr = true;
   }
-
-  if (depsFile) {
-    const dp = analyzeDependencies(readFileOrFail(depsFile));
+  if (fileMap.deps) {
+    const dp = analyzeDependencies(readFileOrFail(fileMap.deps));
     summaries.deps = buildDepsNodeSummary(dp);
     if (dp.facts) facts.deps = dp.facts;
     if (summaries.deps.hasError) hasParseErr = true;
   }
-
-  if (timeoutFile) {
-    const parsed = JSON.parse(readFileOrFail(timeoutFile)) as TimeoutChainInput;
+  if (fileMap.timeout) {
+    const parsed = JSON.parse(readFileOrFail(fileMap.timeout)) as TimeoutChainInput;
     const to = analyzeTimeoutChain(parsed);
     summaries.timeout = buildTimeoutNodeSummary(to);
     facts.timeout = to.facts;
   }
-
-  if (mqFile) {
-    const mq = analyzeMqConfig(readFileOrFail(mqFile));
+  if (fileMap.mq) {
+    const mq = analyzeMqConfig(readFileOrFail(fileMap.mq));
     summaries.mq = buildMqNodeSummary(mq);
     if (mq.facts) facts.mq = mq.facts;
     if (summaries.mq.hasError) hasParseErr = true;
   }
-
-  if (gcFile) {
-    const gc = analyzeGcLog(readFileOrFail(gcFile));
+  if (fileMap.gc) {
+    const gc = analyzeGcLog(readFileOrFail(fileMap.gc));
     summaries.gc = buildGcNodeSummary(gc);
     if (gc.facts) facts.gc = gc.facts;
     if (summaries.gc.hasError) hasParseErr = true;
   }
-
-  if (ddlFile) {
-    const dd = analyzeDdl(readFileOrFail(ddlFile));
+  if (fileMap.ddl) {
+    const dd = analyzeDdl(readFileOrFail(fileMap.ddl));
     summaries.ddl = buildDdlNodeSummary(dd);
     if (dd.facts) facts.ddl = dd.facts;
     if (summaries.ddl.hasError) hasParseErr = true;
   }
-
-  if (explainFile) {
-    const ex = analyzeExplain(readFileOrFail(explainFile));
-    const exErr = ex.notices.some((n) => n.level === 'error');
-    if (exErr) hasParseErr = true;
-    const fullScanCount = ex.findings.filter((f) => f.ruleId === 'full-table-scan').length;
-    summaries.explain = {
-      nodeId: 'explain',
-      status: exErr ? 'error' : ex.counts.critical > 0 || ex.counts.warn > 0 ? 'risk' : 'pass',
-      counts: ex.counts,
-      passedRuleCount: ex.passedRuleCount,
-      totalRuleCount: ex.totalRuleCount,
-      headline: `${ex.rows.length} 步 · 全扫 ${fullScanCount} · 覆盖 ${ex.coveringCount}`,
-      findings: ex.findings.map((f) => ({
-        ruleId: f.ruleId,
-        severity: f.severity,
-        group: f.group,
-        location: f.table,
-        title: f.title,
-      })),
-      hasError: exErr,
-    };
-    facts.explain = {
-      rowCount: ex.rows.length,
-      fullScanCount,
-      hasJoinBuffer: ex.findings.some((f) => f.ruleId === 'join-buffer'),
-      coveringCount: ex.coveringCount,
-      tableNames: Array.from(new Set(ex.rows.map((r) => r.table))),
-    };
+  if (fileMap.explain) {
+    const ex = adaptExplainResult(analyzeExplain(readFileOrFail(fileMap.explain)));
+    summaries.explain = ex.summary;
+    if (ex.facts) facts.explain = ex.facts;
+    if (ex.hasError) hasParseErr = true;
   }
-
-  if (jstackFile) {
-    const js = analyzeJstack(readFileOrFail(jstackFile));
-    const jsErr = js.notices.some((n) => n.level === 'error');
-    if (jsErr) hasParseErr = true;
-    summaries.jstack = {
-      nodeId: 'jstack',
-      status: jsErr ? 'error' : js.counts.critical > 0 || js.counts.warn > 0 ? 'risk' : 'pass',
-      counts: js.counts,
-      passedRuleCount: Math.max(0, 5 - new Set(js.findings.map((f) => f.ruleId)).size),
-      totalRuleCount: 5,
-      headline: `${js.totalThreads} 线程 · 死锁 ${js.deadlocks.length} · BLOCKED ${js.stateCounts.BLOCKED}`,
-      findings: js.findings.map((f) => ({
-        ruleId: f.ruleId,
-        severity: f.severity,
-        group: f.group,
-        location: f.group,
-        title: f.title,
-      })),
-      hasError: jsErr,
-    };
-    facts.jstack = {
-      totalThreads: js.totalThreads,
-      blockedCount: js.stateCounts.BLOCKED,
-      runnableCount: js.stateCounts.RUNNABLE,
-      deadlockCount: js.deadlocks.length,
-      maxWaitersOnSingleLock: js.lockHotspots[0]?.waiters.length ?? 0,
-    };
+  if (fileMap.jstack) {
+    const js = adaptJstackResult(analyzeJstack(readFileOrFail(fileMap.jstack)));
+    summaries.jstack = js.summary;
+    if (js.facts) facts.jstack = js.facts;
+    if (js.hasError) hasParseErr = true;
   }
 
   const conflicts = evaluateCrossNodeConflicts(facts);
-  const report = buildUnifiedPreflightReport(summaries, facts, conflicts);
+  const rawReport = buildUnifiedPreflightReport(summaries, facts, conflicts);
+  const waived = applyWaivers(rawReport, waivers);
+  const report = sanitizeReportForExport(waived.filteredReport, { stripTableNames: stripTables });
 
-  if (format === 'json') console.log(JSON.stringify(report, null, 2));
-  else if (format === 'md') console.log(buildPreflightMarkdownReport(report));
-  else console.log(buildPreflightSanitizedSummary(report));
+  if (waived.expiredWaivers.length > 0 && format === 'text') {
+    console.error(`[dj-check] 警告：${waived.expiredWaivers.length} 条豁免已过期并恢复拦截：${waived.expiredWaivers.map((w) => w.ruleId).join(', ')}`);
+  }
+
+  if (format === 'sarif') {
+    console.log(JSON.stringify(buildSarifReport(report, fileMap), null, 2));
+  } else if (format === 'json') {
+    console.log(JSON.stringify(report, null, 2));
+  } else if (format === 'md') {
+    console.log(buildPreflightMarkdownReport(report));
+  } else {
+    console.log(buildPreflightSanitizedSummary(report));
+    if (waived.suppressedCount > 0) {
+      console.log(`（已按有效豁免抑制 ${waived.suppressedCount} 条命中项）`);
+    }
+  }
 
   exitByCounts(hasParseErr, report.counts.critical, report.counts.warn, strict);
+}
+
+if (subcmd === 'scan') {
+  const dir = singleFile ?? '.';
+  const discovered = { ...discoverFiles(dir), ...(config.files ?? {}) };
+  runMultiNode(discovered);
+}
+
+if (subcmd === 'all') {
+  const fileMap: Partial<Record<DiagnosticNodeId, string>> = {
+    ...(config.files ?? {}),
+    ...(readFlag(rawArgs, '--spring=') ? { spring: readFlag(rawArgs, '--spring=')! } : {}),
+    ...(readFlag(rawArgs, '--k8s=') ? { k8s: readFlag(rawArgs, '--k8s=')! } : {}),
+    ...(readFlag(rawArgs, '--docker=') ? { docker: readFlag(rawArgs, '--docker=')! } : {}),
+    ...(readFlag(rawArgs, '--jvm=') ? { jvm: readFlag(rawArgs, '--jvm=')! } : {}),
+    ...(readFlag(rawArgs, '--deps=') ? { deps: readFlag(rawArgs, '--deps=')! } : {}),
+    ...(readFlag(rawArgs, '--timeout=') ? { timeout: readFlag(rawArgs, '--timeout=')! } : {}),
+    ...(readFlag(rawArgs, '--mq=') ? { mq: readFlag(rawArgs, '--mq=')! } : {}),
+    ...(readFlag(rawArgs, '--gc=') ? { gc: readFlag(rawArgs, '--gc=')! } : {}),
+    ...(readFlag(rawArgs, '--ddl=') ? { ddl: readFlag(rawArgs, '--ddl=')! } : {}),
+    ...(readFlag(rawArgs, '--explain=') ? { explain: readFlag(rawArgs, '--explain=')! } : {}),
+    ...(readFlag(rawArgs, '--jstack=') ? { jstack: readFlag(rawArgs, '--jstack=')! } : {}),
+  };
+  runMultiNode(fileMap);
 }
 
 if (!singleFile) usage();

@@ -18,7 +18,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { TOPIC_MAP, type TopicId } from '../data/topics';
+import type { PatchFixOption } from '../lib/configPatchers';
 import type { PreflightSeverity, UnifiedFinding } from '../lib/preflightTypes';
+import { ConfigPatchPanel } from './ConfigPatchPanel';
 
 export interface WorkbenchPresetOption {
   id: string;
@@ -46,6 +48,7 @@ interface NodeDiagnosticWorkbenchProps {
   emptyHeadline: string;
   emptyHint: string;
   metricsStrip?: ReactNode;
+  patchConfig?: { fileLabel: string; options: PatchFixOption[] };
   buildMarkdown: () => string;
   onSelectTopic: (topicId: TopicId) => void;
 }
@@ -103,6 +106,7 @@ export function NodeDiagnosticWorkbench({
   emptyHeadline,
   emptyHint,
   metricsStrip,
+  patchConfig,
   buildMarkdown,
   onSelectTopic,
 }: NodeDiagnosticWorkbenchProps) {
@@ -430,6 +434,18 @@ export function NodeDiagnosticWorkbench({
           </div>
         </div>
       </div>
+
+      {patchConfig && hasInput && !hasError && (
+        <ConfigPatchPanel
+          raw={input}
+          fileLabel={patchConfig.fileLabel}
+          options={patchConfig.options}
+          onApplyFixed={(patched) => {
+            onInputChange(patched);
+            setActivePresetId('');
+          }}
+        />
+      )}
     </div>
   );
 }

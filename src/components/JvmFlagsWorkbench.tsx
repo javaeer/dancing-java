@@ -12,6 +12,7 @@ import {
   buildJvmMarkdownReport,
   buildJvmNodeSummary,
 } from '../lib/jvmFlagsAnalyzer';
+import { JVM_PATCH_OPTIONS } from '../lib/configPatchers';
 import type { JvmFacts, NodeReportSummary } from '../lib/preflightTypes';
 import { NodeDiagnosticWorkbench } from './NodeDiagnosticWorkbench';
 
@@ -80,6 +81,7 @@ export function JvmFlagsWorkbench({
           </>
         )
       }
+      patchConfig={{ fileLabel: 'java-opts.env', options: JVM_PATCH_OPTIONS }}
       buildMarkdown={() => buildJvmMarkdownReport(result)}
       onSelectTopic={onSelectTopic}
     />

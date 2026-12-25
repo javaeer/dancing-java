@@ -12,6 +12,7 @@ import {
   buildMqMarkdownReport,
   buildMqNodeSummary,
 } from '../lib/mqConfigAnalyzer';
+import { MQ_PATCH_OPTIONS } from '../lib/configPatchers';
 import type { MqFacts, NodeReportSummary } from '../lib/preflightTypes';
 import { NodeDiagnosticWorkbench } from './NodeDiagnosticWorkbench';
 
@@ -81,6 +82,7 @@ export function MqConfigWorkbench({
           </>
         )
       }
+      patchConfig={{ fileLabel: 'mq-config.yml', options: MQ_PATCH_OPTIONS }}
       buildMarkdown={() => buildMqMarkdownReport(result)}
       onSelectTopic={onSelectTopic}
     />

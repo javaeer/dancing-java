@@ -12,6 +12,7 @@ import {
   buildDockerMarkdownReport,
   buildDockerNodeSummary,
 } from '../lib/dockerAnalyzer';
+import { DOCKER_PATCH_OPTIONS } from '../lib/configPatchers';
 import type { DockerFacts, NodeReportSummary } from '../lib/preflightTypes';
 import { NodeDiagnosticWorkbench } from './NodeDiagnosticWorkbench';
 
@@ -73,6 +74,7 @@ export function DockerDiagnosticWorkbench({
           </>
         )
       }
+      patchConfig={{ fileLabel: 'Dockerfile', options: DOCKER_PATCH_OPTIONS }}
       buildMarkdown={() => buildDockerMarkdownReport(result)}
       onSelectTopic={onSelectTopic}
     />

@@ -516,21 +516,164 @@ export function diffSnapshots(base: SanitizedSnapshot, current: PreflightReport)
   };
 }
 
+const VALID_NODE_STATUSES = new Set(['idle', 'pass', 'risk', 'error']);
+const ALLOWED_METRIC_KEYS = new Set([
+  'k8sGraceSec',
+  'k8sPreStopSec',
+  'k8sHeadroomMi',
+  'springGraceSec',
+  'hikariMaxPool',
+  'tomcatMaxThreads',
+  'retryAmplification',
+  'gcMaxPauseMs',
+  'gcP95PauseMs',
+  'gcFullGcCount',
+  'ddlLockingCount',
+  'explainFullScanCount',
+  'jstackDeadlockCount',
+  'dockerJdkMajor',
+  'jvmXmxMi',
+  'jvmMaxRamPct',
+  'depsCount',
+  'depsCriticalBaselineCount',
+  'mqMaxPollRecords',
+  'mqPrefetch',
+]);
+
+function isFiniteOrNull(val: unknown): val is number | null {
+  return val === null || (typeof val === 'number' && Number.isFinite(val));
+}
+
+/**
+ * Strictly validates and re-projects untrusted snapshot objects from localStorage
+ * or imported JSON files so unexpected keys/raw text can never pass through.
+ */
+export function validateAndSanitizeSnapshot(raw: unknown): SanitizedSnapshot | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || typeof obj.savedAt !== 'string' || typeof obj.label !== 'string') {
+    return null;
+  }
+  const countsObj = obj.counts as Record<string, unknown> | undefined;
+  if (
+    !countsObj ||
+    typeof countsObj.critical !== 'number' ||
+    typeof countsObj.warn !== 'number' ||
+    typeof countsObj.info !== 'number'
+  ) {
+    return null;
+  }
+
+  const rawNodeCounts = (obj.nodeCounts ?? {}) as Record<string, unknown>;
+  const nodeCounts = {} as SanitizedSnapshot['nodeCounts'];
+  for (const id of DIAGNOSTIC_NODE_ORDER) {
+    const entry = rawNodeCounts[id] as Record<string, unknown> | undefined;
+    const status = typeof entry?.status === 'string' && VALID_NODE_STATUSES.has(entry.status)
+      ? (entry.status as SanitizedSnapshot['nodeCounts'][DiagnosticNodeId]['status'])
+      : 'idle';
+    nodeCounts[id] = {
+      status,
+      critical: typeof entry?.critical === 'number' && Number.isFinite(entry.critical) ? entry.critical : 0,
+      warn: typeof entry?.warn === 'number' && Number.isFinite(entry.warn) ? entry.warn : 0,
+      info: typeof entry?.info === 'number' && Number.isFinite(entry.info) ? entry.info : 0,
+    };
+  }
+
+  const rawMetrics = (obj.metrics ?? {}) as Record<string, unknown>;
+  const metrics: SanitizedSnapshot['metrics'] = {};
+  for (const [k, v] of Object.entries(rawMetrics)) {
+    if (ALLOWED_METRIC_KEYS.has(k) && isFiniteOrNull(v)) {
+      (metrics as Record<string, number | null>)[k] = v;
+    }
+  }
+
+  const conflictIds = Array.isArray(obj.conflictIds)
+    ? obj.conflictIds.filter((c): c is string => typeof c === 'string' && /^[a-z0-9-]+$/i.test(c)).slice(0, 50)
+    : [];
+
+  return {
+    id: obj.id.slice(0, 64),
+    label: obj.label.trim().slice(0, 48) || '导入快照',
+    savedAt: obj.savedAt.slice(0, 40),
+    checkedNodeCount:
+      typeof obj.checkedNodeCount === 'number' && Number.isFinite(obj.checkedNodeCount)
+        ? Math.max(0, Math.min(DIAGNOSTIC_NODE_ORDER.length, obj.checkedNodeCount))
+        : 0,
+    counts: {
+      critical: Math.max(0, countsObj.critical),
+      warn: Math.max(0, countsObj.warn),
+      info: Math.max(0, countsObj.info),
+    },
+    nodeCounts,
+    conflictIds,
+    metrics,
+  };
+}
+
+export function parseImportedSnapshotJson(jsonText: string): {
+  snapshot: SanitizedSnapshot | null;
+  error?: string;
+} {
+  try {
+    const parsed = JSON.parse(jsonText);
+    const snap = validateAndSanitizeSnapshot(parsed);
+    if (!snap) {
+      return { snapshot: null, error: '快照 JSON 结构不符合白名单规范。' };
+    }
+    return { snapshot: snap };
+  } catch {
+    return { snapshot: null, error: '无法解析 JSON 文件。' };
+  }
+}
+
+/**
+ * Optionally strips table names from exported JSON report facts for strict compliance sharing.
+ */
+export function sanitizeReportForExport(
+  report: PreflightReport,
+  options: { stripTableNames?: boolean } = {}
+): PreflightReport {
+  if (!options.stripTableNames) return report;
+  const facts: ExtractedFacts = { ...report.facts };
+  if (facts.ddl) {
+    facts.ddl = { ...facts.ddl, tableNames: facts.ddl.tableNames.map((_, idx) => `<table_${idx + 1}>`) };
+  }
+  if (facts.explain) {
+    facts.explain = { ...facts.explain, tableNames: facts.explain.tableNames.map((_, idx) => `<table_${idx + 1}>`) };
+  }
+  const nodes = { ...report.nodes };
+  for (const id of ['ddl', 'explain'] as const) {
+    if (nodes[id].findings.length > 0) {
+      nodes[id] = {
+        ...nodes[id],
+        findings: nodes[id].findings.map((f) => ({ ...f, location: '<redacted>' })),
+      };
+    }
+  }
+  return { ...report, facts, nodes };
+}
+
 export function loadSanitizedSnapshots(): SanitizedSnapshot[] {
   if (typeof window === 'undefined' || !window.localStorage) return [];
   try {
     const raw = window.localStorage.getItem(SNAPSHOT_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed.slice(0, MAX_SNAPSHOTS) as SanitizedSnapshot[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => validateAndSanitizeSnapshot(item))
+      .filter((item): item is SanitizedSnapshot => item !== null)
+      .slice(0, MAX_SNAPSHOTS);
   } catch {
     return [];
   }
 }
 
 export function saveSanitizedSnapshot(snapshot: SanitizedSnapshot): SanitizedSnapshot[] {
+  const safe = validateAndSanitizeSnapshot(snapshot);
+  if (!safe) return loadSanitizedSnapshots();
   const existing = loadSanitizedSnapshots();
-  const next = [snapshot, ...existing.filter((s) => s.id !== snapshot.id)].slice(0, MAX_SNAPSHOTS);
+  const next = [safe, ...existing.filter((s) => s.id !== safe.id)].slice(0, MAX_SNAPSHOTS);
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
       window.localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(next));

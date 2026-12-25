@@ -7,9 +7,9 @@ import { DOMAINS, TOPIC_MAP, type TopicId } from '../data/topics';
 
 export const SITE_NAME = 'Dancing Java';
 export const DEFAULT_SITE_URL = 'https://javaeer.github.io/dancing-java';
-export const HOME_TITLE = 'Dancing Java · K8s/JVM/Spring 生产配置体检器与后端原理实验';
+export const HOME_TITLE = 'Dancing Java · 11 节点 Java 发布体检清单与后端原理实验';
 export const HOME_DESCRIPTION =
-  '纯前端本地运行的 K8s + JVM + Spring Boot 生产配置体检器（数据不出浏览器、14 条确定性规则、行级定位与补丁），配套 14 项核心交互原理实验与 51 篇工程速查附录。';
+  '纯前端本地运行的 Java 发布体检清单（Pre-flight Check）：覆盖 Spring 配置、K8s/JVM YAML、Dockerfile、JVM 启动参数、依赖安全基线、超时预算、MQ 配置、GC 日志、jstack、MySQL DDL 与 EXPLAIN 十一大节点联动诊断，附 14 项核心交互实验与 51 篇工程速查附录。';
 
 export interface TopicSeoMeta {
   title: string;
@@ -55,7 +55,7 @@ export function buildTopicSeo(topicId: TopicId, siteUrl: string = DEFAULT_SITE_U
       description: HOME_DESCRIPTION,
       canonicalUrl: `${origin}/`,
       imageUrl,
-      imageAlt: `${SITE_NAME} — 51 Interactive Backend Engineering Labs`,
+      imageAlt: `${SITE_NAME} — 11-Node Java Pre-flight Check & 65 Backend Engineering Topics`,
       ogType: 'website',
       jsonLd: {
         '@context': 'https://schema.org',

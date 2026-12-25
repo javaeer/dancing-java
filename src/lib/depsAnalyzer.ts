@@ -20,7 +20,7 @@ export interface ParsedDependency {
 }
 
 export interface DepsAnalysisResult {
-  format: 'maven-pom' | 'gradle' | 'dependency-tree' | 'unknown';
+  format: 'maven-pom' | 'gradle' | 'version-catalog' | 'dependency-tree' | 'unknown';
   dependencyCount: number;
   dependencies: ParsedDependency[];
   findings: UnifiedFinding[];
@@ -197,6 +197,55 @@ function detectFormatAndParse(raw: string): {
       deps.push({ groupId: cm[1], artifactId: cm[2], version: cm[3] });
     }
     return { format: 'gradle', deps };
+  }
+
+  // Gradle Version Catalog (libs.versions.toml)
+  if (/^\s*\[(?:versions|libraries|plugins)\]/m.test(raw)) {
+    const versions = new Map<string, string>();
+    let section = '';
+    for (const rawLine of raw.split(/\r?\n/)) {
+      const line = rawLine.replace(/#.*$/, '').trim();
+      if (!line) continue;
+      const secMatch = line.match(/^\[([a-zA-Z0-9_-]+)\]$/);
+      if (secMatch) {
+        section = secMatch[1].toLowerCase();
+        continue;
+      }
+      if (section === 'versions') {
+        const vm = line.match(/^([A-Za-z0-9._-]+)\s*=\s*["']([^"']+)["']/);
+        if (vm) versions.set(vm[1], vm[2]);
+      } else if (section === 'plugins') {
+        if (/org\.springframework\.boot/i.test(line)) {
+          const ref = line.match(/version\.ref\s*=\s*["']([^"']+)["']/)?.[1];
+          const lit = line.match(/version\s*=\s*["']([^"']+)["']/)?.[1];
+          const ver = (ref ? versions.get(ref) : lit) ?? '';
+          if (ver) {
+            deps.push({
+              groupId: 'org.springframework.boot',
+              artifactId: 'spring-boot-starter-parent',
+              version: ver,
+            });
+          }
+        }
+      } else if (section === 'libraries') {
+        const modMatch = line.match(/module\s*=\s*["']([^"':]+):([^"':]+)["']/);
+        const grpMatch = line.match(/group\s*=\s*["']([^"']+)["']/);
+        const nameMatch = line.match(/name\s*=\s*["']([^"']+)["']/);
+        const refMatch = line.match(/version\.ref\s*=\s*["']([^"']+)["']/);
+        const litVerMatch = line.match(/(?<![.])version\s*=\s*["']([^"']+)["']/);
+        const shorthandMatch = line.match(/=\s*["']([a-zA-Z0-9._-]+):([a-zA-Z0-9._-]+):([a-zA-Z0-9._+-]+)["']/);
+        if (shorthandMatch) {
+          deps.push({ groupId: shorthandMatch[1], artifactId: shorthandMatch[2], version: shorthandMatch[3] });
+        } else if (modMatch) {
+          const v = (refMatch ? versions.get(refMatch[1]) : litVerMatch?.[1]) ?? '';
+          deps.push({ groupId: modMatch[1], artifactId: modMatch[2], version: v });
+        } else if (grpMatch && nameMatch) {
+          const v = (refMatch ? versions.get(refMatch[1]) : litVerMatch?.[1]) ?? '';
+          deps.push({ groupId: grpMatch[1], artifactId: nameMatch[1], version: v });
+        }
+      }
+    }
+    return { format: 'version-catalog', deps };
   }
 
   // mvn dependency:tree output

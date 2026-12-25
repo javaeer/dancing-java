@@ -35,4 +35,23 @@ describe('depsAnalyzer', () => {
     expect(res.counts.warn).toBe(0);
     expect(buildDepsNodeSummary(res).status).toBe('pass');
   });
+
+  it('parses Gradle libs.versions.toml Version Catalog and resolves version.ref', () => {
+    const toml = `[versions]
+springBoot = "3.3.2"
+fastjson = "1.2.76"
+
+[libraries]
+spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter-web", version.ref = "springBoot" }
+alibaba-fastjson = { group = "com.alibaba", name = "fastjson", version.ref = "fastjson" }
+junit-jupiter = "org.junit.jupiter:junit-jupiter:5.10.2"
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }`;
+
+    const res = analyzeDependencies(toml);
+    expect(res.format).toBe('version-catalog');
+    expect(res.facts?.springBootMajor).toBe(3);
+    expect(res.findings.some((f) => f.ruleId === 'deps-fastjson1-baseline')).toBe(true);
+  });
 });
