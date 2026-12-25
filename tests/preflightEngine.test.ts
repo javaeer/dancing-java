@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildPreflightMarkdownReport,
   buildPreflightSanitizedSummary,
+  buildTrendMarkdownTable,
   buildUnifiedPreflightReport,
   createInitialNodeSummaries,
   diffSnapshots,
@@ -269,5 +270,51 @@ describe('Pre-flight cross-node engine & sanitized snapshot store', () => {
     expect(stripped.facts.explain?.tableNames).toEqual(['<table_1>']);
     expect(stripped.nodes.ddl.findings[0].location).toBe('<redacted>');
     expect(JSON.stringify(stripped)).not.toContain('orders_secret_table');
+  });
+
+  it('detects Java cross-node conflicts and builds multi-release trend markdown per service', () => {
+    const conflicts = evaluateCrossNodeConflicts({
+      java: {
+        fileCount: 2,
+        txSelfCallCount: 1,
+        restTemplateNoTimeoutCount: 1,
+        unboundedPoolCount: 1,
+        unsafeDateFormatCount: 0,
+      },
+      timeout: {
+        upstreamTimeoutMs: 5000,
+        gatewayTimeoutMs: 4000,
+        serviceReadTimeoutMs: 2500,
+        dbAcquireTimeoutMs: 1000,
+        retryAmplificationFactor: 2,
+        inversionCount: 0,
+        hasInversion: false,
+      },
+      k8s: {
+        workloadCount: 1,
+        terminationGracePeriodSec: 30,
+        preStopSec: 10,
+        memoryLimitMi: 2048,
+        estimatedHeapMi: 1700,
+        replicas: 2,
+        headroomMi: 348,
+        willSigkill: false,
+      },
+    });
+    const ids = new Set(conflicts.map((c) => c.id));
+    expect(ids.has('cross-java-resttemplate-timeout')).toBe(true);
+    expect(ids.has('cross-java-pool-k8s-oom')).toBe(true);
+
+    const summaries = createInitialNodeSummaries();
+    const r = buildUnifiedPreflightReport(summaries, {}, []);
+    const s1 = projectToSanitizedSnapshot(r, 'first', { serviceName: 'order-api', appVersion: 'v1.0' });
+    const s2 = projectToSanitizedSnapshot(r, 'second', { serviceName: 'user-api', appVersion: 'v2.0' });
+    expect(s1.serviceName).toBe('order-api');
+    expect(s1.appVersion).toBe('v1.0');
+
+    const md = buildTrendMarkdownTable([s1, s2], 'order-api');
+    expect(md).toContain('order-api');
+    expect(md).toContain('v1.0');
+    expect(md).not.toContain('user-api');
   });
 });

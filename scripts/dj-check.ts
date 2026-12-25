@@ -11,6 +11,7 @@ import { analyzeDockerfile, buildDockerMarkdownReport, buildDockerNodeSummary } 
 import { analyzeExplain, buildExplainMarkdownReport, buildExplainSanitizedSummary } from '../src/lib/explainAnalyzer.ts';
 import { detectNodeForFile } from '../src/lib/fileAutoRouter.ts';
 import { analyzeGcLog, buildGcMarkdownReport, buildGcNodeSummary } from '../src/lib/gcLogAnalyzer.ts';
+import { analyzeJavaCode, buildJavaMarkdownReport, buildJavaNodeSummary } from '../src/lib/javaCodeAnalyzer.ts';
 import { analyzeJstack, buildJstackMarkdownReport } from '../src/lib/jstackAnalyzer.ts';
 import { analyzeJvmFlags, buildJvmMarkdownReport, buildJvmNodeSummary } from '../src/lib/jvmFlagsAnalyzer.ts';
 import { analyzeK8sYaml, buildMarkdownReport } from '../src/lib/k8sAnalyzer.ts';
@@ -23,6 +24,7 @@ import {
   buildUnifiedPreflightReport,
   createInitialNodeSummaries,
   evaluateCrossNodeConflicts,
+  projectToSanitizedSnapshot,
   sanitizeReportForExport,
 } from '../src/lib/preflightEngine.ts';
 import { applyWaivers, buildSarifReport, type WaiverEntry } from '../src/lib/preflightSarif.ts';
@@ -53,10 +55,12 @@ function usage(): never {
       '  tsx scripts/dj-check.ts all [--k8s=...] [--spring=...] [--docker=...] ...  # 多节点联合体检',
       '  tsx scripts/dj-check.ts scan [dir] [选项]                                  # 自动发现目录文件并联合体检',
       '',
-      '子命令: k8s | spring | docker | jvm | deps | timeout | mq | gc | ddl | explain | jstack | all | scan',
+      '子命令: k8s | spring | docker | jvm | deps | timeout | mq | gc | ddl | explain | jstack | java | all | scan',
       '',
       '选项:',
-      '  --format=text|md|json|sarif  输出格式（默认 text，脱敏摘要）',
+      '  --format=text|md|json|sarif|bundle  输出格式（bundle 为可直接导入 Web 趋势图的脱敏快照 JSON）',
+      '  --service=<name>             bundle 模式下写入服务名标签（仅用于趋势分组）',
+      '  --app-version=<ver>          bundle 模式下写入版本号标签（仅用于趋势对比）',
       '  --strict                     命中高危(warn)也返回非 0 退出码',
       '  --strip-tables               在 JSON/MD 报告中隐去 DDL/EXPLAIN 表名',
       '  --config=<file>              读取 .dj-check.json 配置文件',
@@ -108,18 +112,22 @@ function loadWaivers(ignorePath: string | null): WaiverEntry[] {
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'target', '.idea', '.vscode', 'coverage']);
 
-function discoverFiles(rootDir: string): Partial<Record<DiagnosticNodeId, string>> {
+function discoverFiles(rootDir: string): {
+  fileMap: Partial<Record<DiagnosticNodeId, string>>;
+  javaFiles: string[];
+} {
   const absRoot = path.resolve(process.cwd(), rootDir);
   if (!fs.existsSync(absRoot) || !fs.statSync(absRoot).isDirectory()) {
     console.error(`[dj-check] 目录不存在: ${rootDir}`);
     process.exit(2);
   }
   const found: Partial<Record<DiagnosticNodeId, string>> = {};
+  const javaFiles: string[] = [];
   const queue: Array<{ dir: string; depth: number }> = [{ dir: absRoot, depth: 0 }];
 
   while (queue.length > 0) {
     const { dir, depth } = queue.shift()!;
-    if (depth > 4) continue;
+    if (depth > 5) continue;
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -134,17 +142,23 @@ function discoverFiles(rootDir: string): Partial<Record<DiagnosticNodeId, string
       const fullPath = path.join(dir, ent.name);
       const stat = fs.statSync(fullPath);
       if (stat.size === 0 || stat.size > 1024 * 1024) continue;
-      if (!/\.(ya?ml|properties|xml|gradle|kts|toml|sql|json|log|txt|sh|env|dockerfile)$/i.test(ent.name) && !/^dockerfile/i.test(ent.name)) {
+      if (!/\.(ya?ml|properties|xml|gradle|kts|toml|sql|json|log|txt|sh|env|dockerfile|java)$/i.test(ent.name) && !/^dockerfile/i.test(ent.name)) {
+        continue;
+      }
+      const rel = path.relative(process.cwd(), fullPath);
+      if (ent.name.toLowerCase().endsWith('.java')) {
+        if (javaFiles.length < 25) javaFiles.push(rel);
+        if (!found.java) found.java = rel;
         continue;
       }
       const content = fs.readFileSync(fullPath, 'utf-8');
       const match = detectNodeForFile(ent.name, content);
       if (match && !found[match.nodeId]) {
-        found[match.nodeId] = path.relative(process.cwd(), fullPath);
+        found[match.nodeId] = rel;
       }
     }
   }
-  return found;
+  return { fileMap: found, javaFiles };
 }
 
 function exitByCounts(hasError: boolean, critical: number, warn: number, strict: boolean): never {
@@ -166,6 +180,7 @@ const KNOWN_SUBCOMMANDS = new Set([
   'ddl',
   'explain',
   'jstack',
+  'java',
   'all',
   'scan',
 ]);
@@ -176,7 +191,9 @@ if (rawArgs.length === 0) usage();
 const config = loadConfig(readFlag(rawArgs, '--config='));
 const waivers = loadWaivers(readFlag(rawArgs, '--ignore=') ?? config.ignoreFile ?? null);
 
-const format = (readFlag(rawArgs, '--format=') ?? 'text') as 'text' | 'md' | 'json' | 'sarif';
+const format = (readFlag(rawArgs, '--format=') ?? 'text') as 'text' | 'md' | 'json' | 'sarif' | 'bundle';
+const serviceNameFlag = readFlag(rawArgs, '--service=') ?? undefined;
+const appVersionFlag = readFlag(rawArgs, '--app-version=') ?? undefined;
 const strict = rawArgs.includes('--strict') || Boolean(config.strict);
 const stripTables = rawArgs.includes('--strip-tables') || Boolean(config.stripTables);
 const springGraceSec = Number(readFlag(rawArgs, '--spring-grace=') ?? config.springGraceSec ?? 25);
@@ -186,8 +203,8 @@ const positional = rawArgs.filter((a) => !a.startsWith('--'));
 const subcmd = KNOWN_SUBCOMMANDS.has(positional[0] ?? '') ? positional[0] : 'k8s';
 const singleFile = KNOWN_SUBCOMMANDS.has(positional[0] ?? '') ? positional[1] : positional[0];
 
-function runMultiNode(fileMap: Partial<Record<DiagnosticNodeId, string>>) {
-  if (Object.values(fileMap).filter(Boolean).length === 0) {
+function runMultiNode(fileMap: Partial<Record<DiagnosticNodeId, string>>, javaFiles: string[] = []) {
+  if (Object.values(fileMap).filter(Boolean).length === 0 && javaFiles.length === 0) {
     console.error('[dj-check] 未找到任何可检查的配置文件。');
     process.exit(2);
   }
@@ -271,6 +288,16 @@ function runMultiNode(fileMap: Partial<Record<DiagnosticNodeId, string>>) {
     if (js.facts) facts.jstack = js.facts;
     if (js.hasError) hasParseErr = true;
   }
+  if (javaFiles.length > 0 || fileMap.java) {
+    const sources = javaFiles.length > 0 ? javaFiles : [fileMap.java!];
+    const combined = sources
+      .map((f) => `// === ${f} ===\n${readFileOrFail(f)}`)
+      .join('\n\n');
+    const jvCode = analyzeJavaCode(combined);
+    summaries.java = buildJavaNodeSummary(jvCode);
+    if (jvCode.facts) facts.java = jvCode.facts;
+    if (summaries.java.hasError) hasParseErr = true;
+  }
 
   const conflicts = evaluateCrossNodeConflicts(facts);
   const rawReport = buildUnifiedPreflightReport(summaries, facts, conflicts);
@@ -281,7 +308,14 @@ function runMultiNode(fileMap: Partial<Record<DiagnosticNodeId, string>>) {
     console.error(`[dj-check] 警告：${waived.expiredWaivers.length} 条豁免已过期并恢复拦截：${waived.expiredWaivers.map((w) => w.ruleId).join(', ')}`);
   }
 
-  if (format === 'sarif') {
+  if (format === 'bundle') {
+    const snap = projectToSanitizedSnapshot(
+      report,
+      appVersionFlag ? `${serviceNameFlag ?? 'service'} ${appVersionFlag}` : serviceNameFlag ?? 'CLI 扫描快照',
+      { serviceName: serviceNameFlag, appVersion: appVersionFlag }
+    );
+    console.log(JSON.stringify(snap, null, 2));
+  } else if (format === 'sarif') {
     console.log(JSON.stringify(buildSarifReport(report, fileMap), null, 2));
   } else if (format === 'json') {
     console.log(JSON.stringify(report, null, 2));
@@ -299,8 +333,9 @@ function runMultiNode(fileMap: Partial<Record<DiagnosticNodeId, string>>) {
 
 if (subcmd === 'scan') {
   const dir = singleFile ?? '.';
-  const discovered = { ...discoverFiles(dir), ...(config.files ?? {}) };
-  runMultiNode(discovered);
+  const { fileMap: autoFound, javaFiles } = discoverFiles(dir);
+  const discovered = { ...autoFound, ...(config.files ?? {}) };
+  runMultiNode(discovered, config.files?.java ? [config.files.java] : javaFiles);
 }
 
 if (subcmd === 'all') {
@@ -317,6 +352,7 @@ if (subcmd === 'all') {
     ...(readFlag(rawArgs, '--ddl=') ? { ddl: readFlag(rawArgs, '--ddl=')! } : {}),
     ...(readFlag(rawArgs, '--explain=') ? { explain: readFlag(rawArgs, '--explain=')! } : {}),
     ...(readFlag(rawArgs, '--jstack=') ? { jstack: readFlag(rawArgs, '--jstack=')! } : {}),
+    ...(readFlag(rawArgs, '--java=') ? { java: readFlag(rawArgs, '--java=')! } : {}),
   };
   runMultiNode(fileMap);
 }
@@ -403,6 +439,13 @@ switch (subcmd) {
     if (format === 'json') console.log(JSON.stringify(result, null, 2));
     else if (format === 'md') console.log(buildJstackMarkdownReport(result));
     else console.log(`Dancing Java jstack 分析摘要 · 线程 ${result.totalThreads} · 严重 ${result.counts.critical} · 高危 ${result.counts.warn} · 死锁 ${result.deadlocks.length}`);
+    exitByCounts(result.notices.some((n) => n.level === 'error'), result.counts.critical, result.counts.warn, strict);
+  }
+  case 'java': {
+    const result = analyzeJavaCode(content);
+    if (format === 'json') console.log(JSON.stringify(result, null, 2));
+    else if (format === 'md') console.log(buildJavaMarkdownReport(result));
+    else console.log(JSON.stringify(buildJavaNodeSummary(result), null, 2));
     exitByCounts(result.notices.some((n) => n.level === 'error'), result.counts.critical, result.counts.warn, strict);
   }
   default:

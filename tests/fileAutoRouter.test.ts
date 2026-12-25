@@ -42,6 +42,9 @@ describe('fileAutoRouter', () => {
     expect(
       detectNodeForFile('java_opts.sh', 'export JAVA_OPTS="-XX:+UseG1GC -XX:MaxRAMPercentage=65.0"')?.nodeId
     ).toBe('jvm');
+    expect(
+      detectNodeForFile('src/main/java/OrderService.java', 'public class OrderService {}')?.nodeId
+    ).toBe('java');
   });
 
   it('returns null for unrecognized files', () => {

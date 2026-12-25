@@ -1,0 +1,47 @@
+name: Release & CLI Artifact
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build CLI bundle & Create GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify checks & tests before release
+        run: |
+          npm run check:content
+          npm test
+          npm run lint
+          npm run build:cli
+
+      - name: Package standalone CLI tarball
+        run: |
+          mkdir -p release-assets
+          tar -czf "release-assets/dj-check-${GITHUB_REF_NAME}.tar.gz" dist-cli/dj-check.mjs LICENSE NOTICE CHANGELOG.md README.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/dj-check-*.tar.gz

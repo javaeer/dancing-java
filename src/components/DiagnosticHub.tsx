@@ -9,6 +9,7 @@ import {
   Box,
   ClipboardCheck,
   Database,
+  FileCode2,
   Gauge,
   LayoutDashboard,
   MessageSquareWarning,
@@ -37,6 +38,7 @@ import {
   type ExplainFacts,
   type ExtractedFacts,
   type GcFacts,
+  type JavaCodeFacts,
   type JstackFacts,
   type JvmFacts,
   type K8sFacts,
@@ -85,6 +87,9 @@ const DepsDiagnosticWorkbench = lazy(() =>
 const MqConfigWorkbench = lazy(() =>
   import('./MqConfigWorkbench').then((m) => ({ default: m.MqConfigWorkbench }))
 );
+const JavaCodeWorkbench = lazy(() =>
+  import('./JavaCodeWorkbench').then((m) => ({ default: m.JavaCodeWorkbench }))
+);
 
 const DEFAULT_TIMEOUT_INPUT: TimeoutChainInput = {
   upstreamTimeoutMs: 5000,
@@ -115,6 +120,7 @@ const TAB_ITEMS: Array<{
   { id: 'jstack', label: 'jstack', stage: '运行时与GC', Icon: Activity },
   { id: 'ddl', label: 'MySQL DDL', stage: '数据存储', Icon: Table2 },
   { id: 'explain', label: 'EXPLAIN', stage: '数据存储', Icon: Database },
+  { id: 'java', label: 'Java 源码', stage: '运行时与GC', Icon: FileCode2 },
 ];
 
 const STAGE_FILTERS: Array<'all' | 'active' | NodeLifecycleStage> = [
@@ -164,6 +170,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
   const [jstackDraft, setJstackDraft] = useState('');
   const [ddlDraft, setDdlDraft] = useState('');
   const [explainDraft, setExplainDraft] = useState('');
+  const [javaDraft, setJavaDraft] = useState('');
 
   // Structured sanitized summaries & cross-node facts reported by each node
   const [summaries, setSummaries] = useState<Record<DiagnosticNodeId, NodeReportSummary>>(
@@ -258,8 +265,12 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
     (s: NodeReportSummary, f: JstackFacts | null) => updateNode('jstack', s, f),
     [updateNode]
   );
+  const onJavaReport = useCallback(
+    (s: NodeReportSummary, f: JavaCodeFacts | null) => updateNode('java', s, f),
+    [updateNode]
+  );
 
-  // Dynamically load all 11 analyzers ONLY when the user triggers the joint drill pack
+  // Dynamically load all 12 analyzers ONLY when the user triggers the joint drill pack
   const handleLoadDrillPack = useCallback(async () => {
     const [
       { getJointDrillPack },
@@ -274,6 +285,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
       { analyzeDdl, buildDdlNodeSummary },
       { analyzeExplain },
       { analyzeJstack },
+      { analyzeJavaCode, buildJavaNodeSummary },
     ] = await Promise.all([
       import('../lib/preflightDrillPack'),
       import('../lib/springConfigAnalyzer'),
@@ -287,6 +299,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
       import('../lib/ddlAnalyzer'),
       import('../lib/explainAnalyzer'),
       import('../lib/jstackAnalyzer'),
+      import('../lib/javaCodeAnalyzer'),
     ]);
 
     const pack = getJointDrillPack();
@@ -301,6 +314,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
     setDdlDraft(pack.ddlSql);
     setExplainDraft(pack.explainText);
     setJstackDraft(pack.jstackText);
+    setJavaDraft(pack.javaSource);
 
     const sp = analyzeSpringConfig(pack.springYaml);
     const k8 = adaptK8sResult(
@@ -315,6 +329,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
     const dd = analyzeDdl(pack.ddlSql);
     const ex = adaptExplainResult(analyzeExplain(pack.explainText));
     const js = adaptJstackResult(analyzeJstack(pack.jstackText));
+    const jvCode = analyzeJavaCode(pack.javaSource);
 
     setSummaries({
       spring: buildSpringNodeSummary(sp),
@@ -328,6 +343,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
       ddl: buildDdlNodeSummary(dd),
       explain: ex.summary,
       jstack: js.summary,
+      java: buildJavaNodeSummary(jvCode),
     });
 
     setFacts({
@@ -342,6 +358,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
       ddl: dd.facts ?? undefined,
       explain: ex.facts ?? undefined,
       jstack: js.facts ?? undefined,
+      java: jvCode.facts ?? undefined,
     });
   }, []);
 
@@ -428,6 +445,11 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
           const { analyzeExplain } = await import('../lib/explainAnalyzer');
           const adapted = adaptExplainResult(analyzeExplain(file.content));
           updateNode('explain', adapted.summary, adapted.facts);
+        } else if (nodeId === 'java') {
+          setJavaDraft(file.content);
+          const { analyzeJavaCode, buildJavaNodeSummary } = await import('../lib/javaCodeAnalyzer');
+          const jvCode = analyzeJavaCode(file.content);
+          updateNode('java', buildJavaNodeSummary(jvCode), jvCode.facts);
         }
       }
 
@@ -448,6 +470,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
     setJstackDraft('');
     setDdlDraft('');
     setExplainDraft('');
+    setJavaDraft('');
     setSummaries(createInitialNodeSummaries());
     setFacts({});
     setStageFilter('all');
@@ -483,7 +506,7 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
             const selected = stageFilter === sf;
             const label =
               sf === 'all'
-                ? '全部节点 (11)'
+                ? '全部节点 (12)'
                 : sf === 'active'
                   ? `已载入 (${report.checkedNodeCount})`
                   : sf;
@@ -652,6 +675,14 @@ export function DiagnosticHub({ onSelectTopic }: DiagnosticHubProps) {
             value={explainDraft}
             onChange={setExplainDraft}
             onReport={onExplainReport}
+          />
+        )}
+        {activeTab === 'java' && (
+          <JavaCodeWorkbench
+            input={javaDraft}
+            onInputChange={setJavaDraft}
+            onReportUpdate={onJavaReport}
+            onSelectTopic={onSelectTopic}
           />
         )}
       </Suspense>

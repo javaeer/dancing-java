@@ -414,16 +414,27 @@ export function NodeDiagnosticWorkbench({
                             </code>
                             <CopyBtn text={f.verifyCmd} label="复制核验命令" />
                           </div>
-                          {topic && (
-                            <button
-                              type="button"
-                              onClick={() => onSelectTopic(topic.id)}
-                              className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline font-medium whitespace-nowrap cursor-pointer"
+                          <div className="flex items-center gap-3 shrink-0">
+                            <a
+                              href={`https://github.com/javaeer/dancing-java/issues/new?template=rule_feedback.yml&title=${encodeURIComponent(`[规则反馈] ${f.nodeId}/${f.ruleId}`)}&rule_id=${encodeURIComponent(`${f.nodeId}/${f.ruleId}`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[#64748B] hover:text-[#1D4ED8] hover:underline whitespace-nowrap"
                             >
-                              延伸阅读：{topic.label}
+                              报告误报/漏报
                               <ArrowUpRight className="w-3 h-3" />
-                            </button>
-                          )}
+                            </a>
+                            {topic && (
+                              <button
+                                type="button"
+                                onClick={() => onSelectTopic(topic.id)}
+                                className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline font-medium whitespace-nowrap cursor-pointer"
+                              >
+                                延伸阅读：{topic.label}
+                                <ArrowUpRight className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     )}

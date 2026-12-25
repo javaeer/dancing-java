@@ -2,6 +2,19 @@
 
 本文件记录 **Dancing Java** 的重要版本演进。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [9.0.0] - 2026-12-24
+
+### 新增
+- **第 12 节点：Java 源码静态体检（`?tool=java`）**：纯前端剥离注释与字符串字面量，启发式扫描 8 类高频生产隐患（`@Transactional` private/final/自调用、`new RestTemplate()` 无超时、`Executors` 无界池/无界队列、`static SimpleDateFormat`、空 `catch`、`@Async` + `@Transactional`、`System.out/printStackTrace` 与 `parallelStream()` 混用 I/O）；同步新增 2 条跨层冲突规则（无超时 HTTP 客户端绕过超时预算、无界线程池叠加 K8s 紧张内存余量）。
+- **本地项目目录直扫（`webkitdirectory`）**：在「发布总览」一键选择本地 Java 项目目录（自动跳过 `node_modules/.git/target/build/dist`），批量分流至 12 个节点并聚合最多 25 个 `.java` 文件（全程零上传）。
+- **多版本风险趋势追踪**：`SanitizedSnapshot` 新增可选 `serviceName` / `appVersion` 标签（上限升至 30 条），内置原生 SVG 趋势折线图与趋势 Markdown 导出。
+- **`dj-check 2.0` 独立构建与 `bundle` 格式**：新增 `java` 子命令、目录自动扫描（含 `.java`）、`.dj-check.json` / `.dj-check-ignore.json`（过期豁免自动失效）、`--format=sarif` 与 `--format=bundle`（可直接导入 Web 趋势图）；新增 `npm run build:cli`（`esbuild` 打包 `dist-cli/dj-check.mjs`）及 `.github/workflows/release.yml`。
+- **误报 / 漏报（FP / FN）反馈闭环**：新增 `.github/ISSUE_TEMPLATE/rule_feedback.yml`，每条诊断命中项展开后提供预填脱敏 `ruleId` 的反馈入口。
+- **13 张发布体检独立静态 SEO 页**：`scripts/generate-seo.ts` 新增 `/preflight/` 与 `/preflight/<node>/` 静态落地页并写入 `sitemap.xml`，同时为全站 69 条专题的 `<noscript>` 补充核心章节与关键词。
+
+### 说明
+- `package.json` 暂保留 `"private": true`，待维护者完成 npm Trusted Publishing / Token 配置并触发首个 `v9.0.0` tag 后再正式发布 npm 包；**B1–B9** 规则实证工作流仍处于待首次 GitHub Actions 实跑归档状态。
+
 ## [8.0.0] - 2026-12-23
 
 ### 新增

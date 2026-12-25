@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DOMAINS, TOPICS, type TopicMeta } from '../src/data/topics.ts';
+import { DIAGNOSTIC_NODE_META, DIAGNOSTIC_NODE_ORDER, type DiagnosticNodeId } from '../src/lib/preflightTypes.ts';
 import {
   SITE_NAME,
   buildTopicSeo,
@@ -56,18 +57,84 @@ function renderNoscriptContent(topic: TopicMeta): string {
     })
     .join('');
 
+  const anchorItems = topic.anchors
+    .map((a) => `<li>${escapeHtml(a.label)}</li>`)
+    .join('');
+  const keywordText = topic.keywords.slice(0, 12).join(' · ');
+  const preflightLinks =
+    topic.id === 'home'
+      ? DIAGNOSTIC_NODE_ORDER.map(
+          (id) => `<li><a href="${escapeHtml(`${BASE_PATH}preflight/${id}/`)}">${escapeHtml(DIAGNOSTIC_NODE_META[id].label)}</a></li>`
+        ).join('')
+      : '';
+
   return [
     '<noscript>',
-    '<main style="max-width:760px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif;line-height:1.7;color:#0f172a">',
+    '<main style="max-width:780px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif;line-height:1.7;color:#0f172a">',
     `<h1>${escapeHtml(topic.label)}</h1>`,
     `<p>${escapeHtml(topic.subtitle)}</p>`,
-    domain ? `<p>所属领域：${escapeHtml(domain.label)} · ${escapeHtml(domain.desc)}</p>` : '',
-    `<p><a href="${escapeHtml(BASE_PATH)}">返回 ${escapeHtml(SITE_NAME)} 首页</a></p>`,
-    linkItems ? `<ul>${linkItems}</ul>` : '',
-    '<p>请启用 JavaScript 以运行交互式可视化实验与分步动画。</p>',
+    domain ? `<p>所属领域：${escapeHtml(domain.label)} · ${escapeHtml(domain.desc)} · 预计阅读 ${topic.readMinutes} 分钟</p>` : '',
+    keywordText ? `<p>核心关键词：${escapeHtml(keywordText)}</p>` : '',
+    anchorItems ? `<h2>本页核心章节</h2><ul>${anchorItems}</ul>` : '',
+    preflightLinks ? `<h2>12 大纯前端发布体检节点</h2><ul>${preflightLinks}</ul>` : '',
+    `<p><a href="${escapeHtml(BASE_PATH)}">返回 ${escapeHtml(SITE_NAME)} 首页</a> · <a href="${escapeHtml(`${BASE_PATH}preflight/`)}">发布体检清单总览</a></p>`,
+    linkItems ? `<h2>同领域相关专题</h2><ul>${linkItems}</ul>` : '',
+    '<p>请启用 JavaScript 以运行交互式可视化实验、本地诊断引擎与分步动画。</p>',
     '</main>',
     '</noscript>',
   ].join('');
+}
+
+function renderPreflightPageHtml(template: string, nodeId?: DiagnosticNodeId): string {
+  const isOverview = !nodeId;
+  const meta = nodeId ? DIAGNOSTIC_NODE_META[nodeId] : null;
+  const title = isOverview
+    ? `发布体检清单（12 节点 Pre-flight Check） · ${SITE_NAME}`
+    : `${meta!.label} · 发布体检清单 · ${SITE_NAME}`;
+  const description = isOverview
+    ? '纯前端本地运行的 12 节点 Java 发布体检清单：支持本地项目目录直扫、跨层参数冲突联动、Unified Diff 补丁、多版本趋势追踪与 dj-check SARIF 门禁。'
+    : `${meta!.label}（${meta!.stage}）：${meta!.summaryHint}。数据仅驻留浏览器内存，支持脱敏导出与 CI 门禁复核。`;
+  const canonicalUrl = isOverview ? `${SITE_URL}/preflight/` : `${SITE_URL}/preflight/${nodeId}/`;
+  const targetAppUrl = isOverview ? BASE_PATH : `${BASE_PATH}?tool=${nodeId}`;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: isOverview ? `${SITE_NAME} 发布体检清单` : `${SITE_NAME} · ${meta!.label}`,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Web Browser',
+    description,
+    url: canonicalUrl,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  };
+  const nodeLinks = DIAGNOSTIC_NODE_ORDER.map(
+    (id) =>
+      `<li><a href="${escapeHtml(`${BASE_PATH}preflight/${id}/`)}">${escapeHtml(DIAGNOSTIC_NODE_META[id].label)}</a> — ${escapeHtml(DIAGNOSTIC_NODE_META[id].summaryHint)}</li>`
+  ).join('');
+
+  const noscript = [
+    '<noscript>',
+    '<main style="max-width:780px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif;line-height:1.7;color:#0f172a">',
+    `<h1>${escapeHtml(isOverview ? '发布体检清单（12 节点 Pre-flight Check）' : meta!.label)}</h1>`,
+    `<p>${escapeHtml(description)}</p>`,
+    `<p><a href="${escapeHtml(targetAppUrl)}">打开交互工作台</a> · <a href="${escapeHtml(BASE_PATH)}">返回首页</a></p>`,
+    `<h2>全部 12 个体检节点</h2><ul>${nodeLinks}</ul>`,
+    '<p>CLI 自动扫描：<code>npx tsx scripts/dj-check.ts scan . --format=sarif</code></p>',
+    '</main>',
+    '</noscript>',
+  ].join('');
+
+  let html = template;
+  html = replaceTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
+  html = replaceTag(html, /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapeHtml(description)}" />`);
+  html = replaceTag(html, /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
+  html = replaceTag(html, /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeHtml(title)}" />`);
+  html = replaceTag(html, /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeHtml(description)}" />`);
+  html = replaceTag(html, /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`);
+  html = replaceTag(html, /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapeHtml(title)}" />`);
+  html = replaceTag(html, /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
+  html = replaceTag(html, /<script\s+type="application\/ld\+json"\s+id="dj-jsonld">[\s\S]*?<\/script>/i, `<script type="application/ld+json" id="dj-jsonld">${safeJsonLd(jsonLd)}</script>`);
+  html = replaceTag(html, /<div\s+id="root">[\s\S]*?<\/div>/i, `<div id="root">${noscript}</div>`);
+  return html;
 }
 
 function renderTopicHtml(template: string, topic: TopicMeta): string {
@@ -162,10 +229,25 @@ function generateSitemap(): string {
     ].join('\n');
   });
 
+  const preflightUrls = [
+    `${SITE_URL}/preflight/`,
+    ...DIAGNOSTIC_NODE_ORDER.map((id) => `${SITE_URL}/preflight/${id}/`),
+  ].map((loc) =>
+    [
+      '  <url>',
+      `    <loc>${escapeXml(loc)}</loc>`,
+      `    <lastmod>${today}</lastmod>`,
+      '    <changefreq>weekly</changefreq>',
+      '    <priority>0.9</priority>',
+      '  </url>',
+    ].join('\n')
+  );
+
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...urls,
+    ...preflightUrls,
     '</urlset>',
     '',
   ].join('\n');
@@ -234,12 +316,25 @@ function main() {
     generatedCount += 1;
   }
 
+  // Generate dedicated static SEO landing pages for Pre-flight overview + all 12 diagnostic nodes
+  const preflightRoot = path.join(DIST_DIR, 'preflight');
+  fs.mkdirSync(preflightRoot, { recursive: true });
+  fs.writeFileSync(path.join(preflightRoot, 'index.html'), renderPreflightPageHtml(template), 'utf-8');
+  generatedCount += 1;
+
+  for (const nodeId of DIAGNOSTIC_NODE_ORDER) {
+    const nodeDir = path.join(preflightRoot, nodeId);
+    fs.mkdirSync(nodeDir, { recursive: true });
+    fs.writeFileSync(path.join(nodeDir, 'index.html'), renderPreflightPageHtml(template, nodeId), 'utf-8');
+    generatedCount += 1;
+  }
+
   fs.writeFileSync(path.join(DIST_DIR, 'sitemap.xml'), generateSitemap(), 'utf-8');
   fs.writeFileSync(path.join(DIST_DIR, 'robots.txt'), generateRobots(), 'utf-8');
   fs.writeFileSync(path.join(DIST_DIR, '404.html'), generate404Html(), 'utf-8');
 
   console.log(
-    `[seo] Generated ${generatedCount} static route pages, sitemap.xml, robots.txt, and 404.html (base=${BASE_PATH}, site=${SITE_URL})`
+    `[seo] Generated ${generatedCount} static route pages (incl. 13 preflight pages), sitemap.xml, robots.txt, and 404.html (base=${BASE_PATH}, site=${SITE_URL})`
   );
 }
 

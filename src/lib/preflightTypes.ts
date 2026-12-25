@@ -16,7 +16,8 @@ export type DiagnosticNodeId =
   | 'gc'
   | 'jstack'
   | 'ddl'
-  | 'explain';
+  | 'explain'
+  | 'java';
 
 export type DiagnosticTabId = 'overview' | DiagnosticNodeId;
 
@@ -152,6 +153,14 @@ export interface MqFacts {
   publisherConfirmEnabled: boolean;
 }
 
+export interface JavaCodeFacts {
+  fileCount: number;
+  txSelfCallCount: number;
+  restTemplateNoTimeoutCount: number;
+  unboundedPoolCount: number;
+  unsafeDateFormatCount: number;
+}
+
 export interface ExtractedFacts {
   k8s?: K8sFacts;
   spring?: SpringFacts;
@@ -164,6 +173,7 @@ export interface ExtractedFacts {
   ddl?: DdlFacts;
   explain?: ExplainFacts;
   jstack?: JstackFacts;
+  java?: JavaCodeFacts;
 }
 
 export interface CrossNodeConflict {
@@ -211,6 +221,8 @@ export interface PreflightReport {
 export interface SanitizedSnapshot {
   id: string;
   label: string;
+  serviceName?: string;
+  appVersion?: string;
   savedAt: string;
   checkedNodeCount: number;
   counts: { critical: number; warn: number; info: number };
@@ -237,6 +249,8 @@ export interface SanitizedSnapshot {
     depsCriticalBaselineCount?: number;
     mqMaxPollRecords?: number | null;
     mqPrefetch?: number | null;
+    javaUnboundedPoolCount?: number;
+    javaNoTimeoutCount?: number;
   };
 }
 
@@ -261,6 +275,7 @@ export const DIAGNOSTIC_NODE_ORDER: DiagnosticNodeId[] = [
   'jstack',
   'ddl',
   'explain',
+  'java',
 ];
 
 export const DIAGNOSTIC_NODE_META: Record<DiagnosticNodeId, NodeMeta> = {
@@ -351,5 +366,13 @@ export const DIAGNOSTIC_NODE_META: Record<DiagnosticNodeId, NodeMeta> = {
     stage: '数据存储',
     sublabel: '表格 / TSV / JSON',
     summaryHint: '全表扫描、Join Buffer、Filesort 与覆盖索引检查',
+  },
+  java: {
+    id: 'java',
+    label: 'Java 源码静态体检',
+    shortLabel: 'Java 源码',
+    stage: '运行时与GC',
+    sublabel: '事务代理 · 无界池 · 超时',
+    summaryHint: '启发式扫描 @Transactional 自调用、RestTemplate 无超时与 Executors OOM',
   },
 };

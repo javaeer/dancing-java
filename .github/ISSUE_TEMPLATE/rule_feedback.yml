@@ -1,0 +1,41 @@
+name: 诊断规则误报 / 漏报（FP / FN）反馈
+description: 提交最小脱敏反例或正例，帮助校准 12 大诊断节点的规则精度
+title: "[规则反馈] "
+labels: ["rule-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢帮助改进 **Dancing Java** 规则引擎！**请勿粘贴任何真实密码、密钥、内网域名或业务敏感数据。**
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 反馈类型
+      options:
+        - 误报（False Positive）：合规配置/代码被错误拦截
+        - 漏报（False Negative）：已知隐患未被检出
+        - 修复建议 / 核验命令有误
+    validations:
+      required: true
+  - type: input
+    id: rule_id
+    attributes:
+      label: 节点与规则 ID
+      placeholder: 例如：java/java-transactional-self-call 或 docker/docker-shell-entrypoint
+    validations:
+      required: true
+  - type: textarea
+    id: minimal_sample
+    attributes:
+      label: 最小脱敏样本（Fixture）
+      description: 贴一段去掉敏感信息后可稳定复现的最小输入
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果与依据（JDK / Spring / K8s / MySQL 版本）
+      placeholder: 说明为何应该放行或拦截，最好附带官方规范链接或实测输出
+    validations:
+      required: true

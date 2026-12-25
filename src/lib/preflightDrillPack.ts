@@ -8,6 +8,7 @@ import { DEPS_PRESETS } from './depsAnalyzer';
 import { DOCKER_PRESETS } from './dockerAnalyzer';
 import { EXPLAIN_PRESETS } from './explainAnalyzer';
 import { GC_PRESETS } from './gcLogAnalyzer';
+import { JAVA_PRESETS } from './javaCodeAnalyzer';
 import { JSTACK_PRESETS } from './jstackAnalyzer';
 import { JVM_PRESETS } from './jvmFlagsAnalyzer';
 import { DIAGNOSTIC_PRESETS } from './k8sPresets';
@@ -27,11 +28,12 @@ export interface JointDrillPack {
   ddlSql: string;
   explainText: string;
   jstackText: string;
+  javaSource: string;
 }
 
 /**
- * Returns a coordinated synthetic 11-node drill pack that intentionally triggers real
- * cross-node conflicts across config, container, JVM, dependencies, timeout, MQ, GC, and DB.
+ * Returns a coordinated synthetic 12-node drill pack that intentionally triggers real
+ * cross-node conflicts across config, container, JVM, dependencies, timeout, MQ, GC, DB, and Java source.
  */
 export function getJointDrillPack(): JointDrillPack {
   return {
@@ -46,5 +48,6 @@ export function getJointDrillPack(): JointDrillPack {
     ddlSql: DDL_PRESETS.find((p) => p.id === 'risky-migration')!.input,
     explainText: EXPLAIN_PRESETS.find((p) => p.id === 'order-filesort')!.input,
     jstackText: JSTACK_PRESETS.find((p) => p.id === 'tomcat-lock-pileup')!.input,
+    javaSource: JAVA_PRESETS.find((p) => p.id === 'order-service-antipatterns')!.input,
   };
 }

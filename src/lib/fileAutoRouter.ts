@@ -35,6 +35,11 @@ export function detectNodeForFile(fileName: string, content: string): RouteMatch
     return { nodeId: 'deps', reason: '文件名匹配依赖清单', confidence: 'high' };
   }
 
+  // 2.5 Java source files (static lint)
+  if (base.endsWith('.java')) {
+    return { nodeId: 'java', reason: '文件名匹配 Java 源码', confidence: 'high' };
+  }
+
   // 3. Flyway / SQL DDL
   if (base.endsWith('.sql')) {
     if (/^\s*EXPLAIN\b/im.test(sample)) {

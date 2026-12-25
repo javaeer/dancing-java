@@ -15,7 +15,7 @@ import {
 } from './preflightTypes';
 
 export const SNAPSHOT_STORAGE_KEY = 'dj_preflight_sanitized_snapshots_v1';
-export const MAX_SNAPSHOTS = 10;
+export const MAX_SNAPSHOTS = 30;
 
 export function createIdleNodeSummary(nodeId: DiagnosticNodeId): NodeReportSummary {
   return {
@@ -43,6 +43,7 @@ export function createInitialNodeSummaries(): Record<DiagnosticNodeId, NodeRepor
     jstack: createIdleNodeSummary('jstack'),
     ddl: createIdleNodeSummary('ddl'),
     explain: createIdleNodeSummary('explain'),
+    java: createIdleNodeSummary('java'),
   };
 }
 
@@ -52,7 +53,7 @@ export function createInitialNodeSummaries(): Record<DiagnosticNodeId, NodeRepor
  */
 export function evaluateCrossNodeConflicts(facts: ExtractedFacts): CrossNodeConflict[] {
   const conflicts: CrossNodeConflict[] = [];
-  const { spring, k8s, docker, jvm, deps, timeout, mq, gc, ddl, explain } = facts;
+  const { spring, k8s, docker, jvm, deps, timeout, mq, gc, ddl, explain, java } = facts;
 
   // 1. Spring graceful shutdown window vs K8s terminationGracePeriodSeconds
   if (spring && k8s && k8s.workloadCount > 0 && k8s.terminationGracePeriodSec != null) {
@@ -294,6 +295,32 @@ export function evaluateCrossNodeConflicts(facts: ExtractedFacts): CrossNodeConf
     });
   }
 
+  // 13. Java RestTemplate without timeout overrides Gateway/Service timeout budget
+  if (java && java.restTemplateNoTimeoutCount > 0 && timeout) {
+    conflicts.push({
+      id: 'cross-java-resttemplate-timeout',
+      severity: 'critical',
+      title: `源码含 ${java.restTemplateNoTimeoutCount} 处无超时 RestTemplate，绕过超时预算护栏`,
+      nodes: ['java', 'timeout'],
+      evidence: `java.restTemplateNoTimeoutCount=${java.restTemplateNoTimeoutCount}, serviceReadTimeoutMs=${timeout.serviceReadTimeoutMs}`,
+      why: '即便网关和链路预算设计了递减超时，下游业务代码若使用无参 new RestTemplate() 仍会在对端悬挂时无限占用线程。',
+      action: '统一通过 RestTemplateBuilder 或带超时 Factory 的 Spring Bean 注入 HTTP 客户端，并与链路预算表保持一致。',
+    });
+  }
+
+  // 14. Java unbounded Executors/queue + tight K8s memory headroom
+  if (java && java.unboundedPoolCount > 0 && k8s && k8s.headroomMi != null && k8s.headroomMi < 512) {
+    conflicts.push({
+      id: 'cross-java-pool-k8s-oom',
+      severity: 'critical',
+      title: '无界线程池/队列叠加 K8s 紧张内存余量，极易触发 OOMKilled',
+      nodes: ['java', 'k8s'],
+      evidence: `java.unboundedPoolCount=${java.unboundedPoolCount}, k8s.headroomMi=${k8s.headroomMi}Mi`,
+      why: '无界队列堆内积压或无限创建线程堆栈会同时消耗堆与堆外内存，在容器 cgroup 裕量偏低时直接触发 Exit 137。',
+      action: '将 Executors 工厂改为有界 ThreadPoolExecutor，并同步复核容器 limits.memory 与 MaxRAMPercentage。',
+    });
+  }
+
   const order: Record<'critical' | 'warn' | 'info', number> = { critical: 0, warn: 1, info: 2 };
   conflicts.sort((a, b) => order[a.severity] - order[b.severity]);
   return conflicts;
@@ -410,9 +437,12 @@ export function buildPreflightSanitizedSummary(report: PreflightReport): string 
  */
 export function projectToSanitizedSnapshot(
   report: PreflightReport,
-  label?: string
+  label?: string,
+  meta?: { serviceName?: string; appVersion?: string }
 ): SanitizedSnapshot {
   const safeLabel = (label ?? '').trim().slice(0, 48) || `快照 ${new Date().toLocaleString('zh-CN', { hour12: false })}`;
+  const safeService = meta?.serviceName?.trim().slice(0, 40) || undefined;
+  const safeVersion = meta?.appVersion?.trim().slice(0, 24) || undefined;
   const nodeCounts = {} as SanitizedSnapshot['nodeCounts'];
   for (const id of DIAGNOSTIC_NODE_ORDER) {
     const n = report.nodes[id];
@@ -427,6 +457,8 @@ export function projectToSanitizedSnapshot(
   return {
     id: `snap_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     label: safeLabel,
+    ...(safeService ? { serviceName: safeService } : {}),
+    ...(safeVersion ? { appVersion: safeVersion } : {}),
     savedAt: report.generatedAt,
     checkedNodeCount: report.checkedNodeCount,
     counts: {
@@ -481,6 +513,12 @@ export function projectToSanitizedSnapshot(
         ? {
             mqMaxPollRecords: report.facts.mq.maxPollRecords,
             mqPrefetch: report.facts.mq.prefetch,
+          }
+        : {}),
+      ...(report.facts.java
+        ? {
+            javaUnboundedPoolCount: report.facts.java.unboundedPoolCount,
+            javaNoTimeoutCount: report.facts.java.restTemplateNoTimeoutCount,
           }
         : {}),
     },
@@ -538,6 +576,8 @@ const ALLOWED_METRIC_KEYS = new Set([
   'depsCriticalBaselineCount',
   'mqMaxPollRecords',
   'mqPrefetch',
+  'javaUnboundedPoolCount',
+  'javaNoTimeoutCount',
 ]);
 
 function isFiniteOrNull(val: unknown): val is number | null {
@@ -591,9 +631,20 @@ export function validateAndSanitizeSnapshot(raw: unknown): SanitizedSnapshot | n
     ? obj.conflictIds.filter((c): c is string => typeof c === 'string' && /^[a-z0-9-]+$/i.test(c)).slice(0, 50)
     : [];
 
+  const safeService =
+    typeof obj.serviceName === 'string' && obj.serviceName.trim()
+      ? obj.serviceName.trim().slice(0, 40)
+      : undefined;
+  const safeVersion =
+    typeof obj.appVersion === 'string' && obj.appVersion.trim()
+      ? obj.appVersion.trim().slice(0, 24)
+      : undefined;
+
   return {
     id: obj.id.slice(0, 64),
     label: obj.label.trim().slice(0, 48) || '导入快照',
+    ...(safeService ? { serviceName: safeService } : {}),
+    ...(safeVersion ? { appVersion: safeVersion } : {}),
     savedAt: obj.savedAt.slice(0, 40),
     checkedNodeCount:
       typeof obj.checkedNodeCount === 'number' && Number.isFinite(obj.checkedNodeCount)
@@ -608,6 +659,25 @@ export function validateAndSanitizeSnapshot(raw: unknown): SanitizedSnapshot | n
     conflictIds,
     metrics,
   };
+}
+
+export function buildTrendMarkdownTable(snapshots: SanitizedSnapshot[], serviceFilter?: string): string {
+  const ordered = [...snapshots]
+    .filter((s) => !serviceFilter || serviceFilter === '__all__' || (s.serviceName ?? '未分组') === serviceFilter)
+    .sort((a, b) => Date.parse(a.savedAt) - Date.parse(b.savedAt));
+  const lines = [
+    `# Dancing Java 发布体检趋势${serviceFilter && serviceFilter !== '__all__' ? `（${serviceFilter}）` : ''}`,
+    '',
+    '| 时间 | 服务 | 版本 | 备注 | 严重 | 高危 | 跨层冲突 | GC P95(ms) |',
+    '| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: |',
+  ];
+  for (const s of ordered) {
+    lines.push(
+      `| ${s.savedAt.slice(0, 16).replace('T', ' ')} | ${s.serviceName ?? '未分组'} | ${s.appVersion ?? '-'} | ${s.label} | ${s.counts.critical} | ${s.counts.warn} | ${s.conflictIds.length} | ${s.metrics.gcP95PauseMs ?? '-'} |`
+    );
+  }
+  lines.push('', '说明：仅含脱敏指标与版本标签，不含任何原始配置、源码或日志正文。');
+  return lines.join('\n');
 }
 
 export function parseImportedSnapshotJson(jsonText: string): {

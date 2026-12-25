@@ -39,6 +39,7 @@ import {
   type PreflightReport,
   type SanitizedSnapshot,
 } from '../lib/preflightTypes';
+import { SnapshotTrendChart } from './SnapshotTrendChart';
 
 export interface AutoRouteSummaryItem {
   fileName: string;
@@ -68,6 +69,8 @@ export function PreflightOverview({
 }: PreflightOverviewProps) {
   const [snapshots, setSnapshots] = useState<SanitizedSnapshot[]>(() => loadSanitizedSnapshots());
   const [snapLabel, setSnapLabel] = useState('');
+  const [snapService, setSnapService] = useState('');
+  const [snapVersion, setSnapVersion] = useState('');
   const [compareId, setCompareId] = useState<string | null>(null);
   const [mdSaved, setMdSaved] = useState(false);
   const [jsonSaved, setJsonSaved] = useState(false);
@@ -76,9 +79,12 @@ export function PreflightOverview({
   const [stripTableNames, setStripTableNames] = useState(true);
   const [draggingBatch, setDraggingBatch] = useState(false);
   const [batchResults, setBatchResults] = useState<AutoRouteSummaryItem[]>([]);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanSkipped, setScanSkipped] = useState(0);
   const [snapError, setSnapError] = useState<string | null>(null);
   const [loadingDrill, setLoadingDrill] = useState(false);
   const batchFileRef = useRef<HTMLInputElement | null>(null);
+  const dirFileRef = useRef<HTMLInputElement | null>(null);
   const snapFileRef = useRef<HTMLInputElement | null>(null);
 
   const activeCompare = useMemo(
@@ -96,19 +102,63 @@ export function PreflightOverview({
     [report, stripTableNames]
   );
 
-  const handleBatchFiles = async (fileList: FileList | null) => {
+  const handleBatchFiles = async (fileList: FileList | null, fromDirectory = false) => {
     if (!fileList || fileList.length === 0) return;
-    const loaded: Array<{ name: string; content: string }> = [];
-    for (const file of Array.from(fileList).slice(0, 20)) {
-      if (file.size > 1024 * 1024) {
-        loaded.push({ name: file.name, content: '' });
-        continue;
+    setScanBusy(true);
+    setScanSkipped(0);
+    try {
+      const skipSegs = /(?:^|\/)(?:node_modules|\.git|target|build|dist|\.idea|\.vscode|coverage)(?:\/|$)/;
+      const relevantExt = /\.(ya?ml|properties|xml|gradle|kts|toml|sql|json|log|txt|sh|env|dockerfile|java)$/i;
+      const candidates: Array<{ file: File; relPath: string }> = [];
+      let skipped = 0;
+
+      for (const file of Array.from(fileList)) {
+        const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+        if (fromDirectory && skipSegs.test(relPath)) {
+          skipped++;
+          continue;
+        }
+        if (fromDirectory && !relevantExt.test(file.name) && !/^dockerfile/i.test(file.name)) {
+          skipped++;
+          continue;
+        }
+        candidates.push({ file, relPath });
       }
-      const text = await file.text();
-      loaded.push({ name: file.name, content: text });
+
+      const maxFiles = fromDirectory ? 60 : 20;
+      const javaChunks: string[] = [];
+      let javaCount = 0;
+      const loaded: Array<{ name: string; content: string }> = [];
+
+      for (const { file, relPath } of candidates.slice(0, maxFiles)) {
+        if (file.size === 0 || file.size > 1024 * 1024) {
+          loaded.push({ name: relPath, content: '' });
+          continue;
+        }
+        const text = await file.text();
+        if (file.name.toLowerCase().endsWith('.java')) {
+          if (javaCount < 25) {
+            javaChunks.push(`// === ${relPath} ===\n${text}`);
+            javaCount++;
+          }
+          continue;
+        }
+        loaded.push({ name: relPath, content: text });
+      }
+
+      if (javaChunks.length > 0) {
+        loaded.push({
+          name: `${javaChunks.length} 个 Java 文件.java`,
+          content: javaChunks.join('\n\n'),
+        });
+      }
+
+      setScanSkipped(skipped + Math.max(0, candidates.length - maxFiles));
+      const summary = await onAutoRouteFiles(loaded);
+      setBatchResults(summary);
+    } finally {
+      setScanBusy(false);
     }
-    const summary = await onAutoRouteFiles(loaded);
-    setBatchResults(summary);
   };
 
   const handleDropBatch = async (e: DragEvent<HTMLDivElement>) => {
@@ -181,7 +231,10 @@ export function PreflightOverview({
   };
 
   const handleSaveSnapshot = () => {
-    const snap = projectToSanitizedSnapshot(report, snapLabel);
+    const snap = projectToSanitizedSnapshot(report, snapLabel, {
+      serviceName: snapService,
+      appVersion: snapVersion,
+    });
     const updated = saveSanitizedSnapshot(snap);
     setSnapshots(updated);
     setSnapLabel('');
@@ -214,13 +267,13 @@ export function PreflightOverview({
             <span aria-hidden="true">·</span>
             <span>原始数据仅驻留内存</span>
             <span aria-hidden="true">·</span>
-            <span>11 大节点实时联动</span>
+            <span>12 大节点实时联动</span>
           </div>
           <h1 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight leading-[1.18] text-[#0F172A] [text-wrap:balance]">
             发布体检清单（Pre-flight Check）
           </h1>
           <p className="text-sm text-[#475569] leading-relaxed">
-            将 Spring 配置、K8s 清单、Dockerfile、JVM 参数、依赖清单、全链路超时、MQ 配置、GC 日志、线程栈与数据库 DDL/EXPLAIN 纳入同一张清单，自动捕捉跨节点参数冲突，导出统一脱敏体检单。
+            将 Spring 配置、K8s 清单、Dockerfile、JVM 参数、依赖清单、全链路超时、MQ 配置、GC 日志、线程栈、数据库 DDL/EXPLAIN 与 Java 源码纳入同一张清单，自动捕捉跨层冲突并支持目录直扫与多版本趋势追踪。
           </p>
         </div>
 
@@ -295,26 +348,37 @@ export function PreflightOverview({
         <div className="space-y-0.5 text-xs">
           <div className="font-semibold text-[#0F172A] flex items-center gap-1.5">
             <FolderUp className="w-4 h-4 text-[#1D4ED8] shrink-0" />
-            智能多文件拖入分流（一次拖入多个文件，自动分发至对应节点）
+            本地项目目录直扫 / 多文件拖入分流（数据不出浏览器）
           </div>
           <div className="text-[11px] text-[#64748B]">
-            支持 Dockerfile · pom.xml · build.gradle · libs.versions.toml · application.yml · deployment.yaml · V1.sql · gc.log · jstack.txt · EXPLAIN
+            支持 *.java（自动聚合最多 25 文件）· Dockerfile · pom.xml · libs.versions.toml · application.yml · deployment.yaml · V1.sql · gc.log · jstack.txt · EXPLAIN
           </div>
-          {batchResults.length > 0 && (
+          {scanBusy && (
+            <div className="pt-1 text-[11px] text-[#1D4ED8] font-medium">正在本地扫描并分发文件…</div>
+          )}
+          {batchResults.length > 0 && !scanBusy && (
             <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
-              {batchResults.map((item, idx) => (
+              {batchResults.filter((r) => r.nodeId !== null).slice(0, 12).map((item, idx) => (
                 <span
                   key={`${item.fileName}-${idx}`}
-                  className={item.nodeId ? 'text-[#0F766E] font-medium' : 'text-[#B45309]'}
+                  className="text-[#0F766E] font-medium"
                 >
-                  {item.fileName} → {item.nodeId ? DIAGNOSTIC_NODE_META[item.nodeId].shortLabel : '未识别'}
+                  {item.fileName.split('/').pop()} → {DIAGNOSTIC_NODE_META[item.nodeId!].shortLabel}
                 </span>
               ))}
+              {batchResults.filter((r) => r.nodeId === null).length > 0 && (
+                <span className="text-[#64748B]">
+                  （未匹配 {batchResults.filter((r) => r.nodeId === null).length} 项{scanSkipped > 0 ? ` · 已跳过构建/无关目录 ${scanSkipped} 项` : ''}）
+                </span>
+              )}
+              {batchResults.filter((r) => r.nodeId === null).length === 0 && scanSkipped > 0 && (
+                <span className="text-[#64748B]">（已跳过构建/无关目录 {scanSkipped} 项）</span>
+              )}
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 text-xs">
           <label className="inline-flex items-center gap-1.5 text-[11px] text-[#475569] cursor-pointer whitespace-nowrap">
             <input
               type="checkbox"
@@ -326,19 +390,37 @@ export function PreflightOverview({
           </label>
           <button
             type="button"
+            onClick={() => dirFileRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-xs font-semibold text-[#1D4ED8] whitespace-nowrap cursor-pointer"
+          >
+            <FolderUp className="w-3.5 h-3.5" />
+            选择项目目录
+          </button>
+          <button
+            type="button"
             onClick={() => batchFileRef.current?.click()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#E2E6EC] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155] whitespace-nowrap cursor-pointer"
           >
-            <FolderUp className="w-3.5 h-3.5" />
             选择多文件
           </button>
+          <input
+            ref={dirFileRef}
+            type="file"
+            multiple
+            {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+            className="hidden"
+            onChange={async (e) => {
+              await handleBatchFiles(e.target.files, true);
+              e.target.value = '';
+            }}
+          />
           <input
             ref={batchFileRef}
             type="file"
             multiple
             className="hidden"
             onChange={async (e) => {
-              await handleBatchFiles(e.target.files);
+              await handleBatchFiles(e.target.files, false);
               e.target.value = '';
             }}
           />
@@ -514,19 +596,35 @@ export function PreflightOverview({
       <div className="bg-white border border-[#E2E6EC] rounded-lg overflow-hidden">
         <div className="px-5 py-3 bg-[#F8FAFC] border-b border-[#E2E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <div className="text-xs font-semibold text-[#0F172A]">脱敏指标快照对比（可选本地留存，上限 10 条）</div>
+            <div className="text-xs font-semibold text-[#0F172A]">脱敏指标快照与多版本趋势（可选本地留存，上限 30 条）</div>
             <div className="text-[11px] text-[#64748B]">
-              仅保存规则计数、数字型预算与时间戳；结构上排除全部 YAML、SQL、GC 日志正文与密钥。
+              仅保存服务名、版本号、规则计数、数字型预算与时间戳；结构上排除全部源码、YAML、SQL 与日志正文。
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <input
               type="text"
+              value={snapService}
+              onChange={(e) => setSnapService(e.target.value)}
+              placeholder="服务名（如 order-api）"
+              maxLength={40}
+              className="px-2.5 py-1.5 rounded border border-[#E2E6EC] bg-white text-xs text-[#0F172A] outline-none focus:border-[#1D4ED8] w-36"
+            />
+            <input
+              type="text"
+              value={snapVersion}
+              onChange={(e) => setSnapVersion(e.target.value)}
+              placeholder="版本（如 v2.4）"
+              maxLength={24}
+              className="px-2.5 py-1.5 rounded border border-[#E2E6EC] bg-white text-xs text-[#0F172A] outline-none focus:border-[#1D4ED8] w-28"
+            />
+            <input
+              type="text"
               value={snapLabel}
               onChange={(e) => setSnapLabel(e.target.value)}
-              placeholder="可选备注（如 v2.4 发版前）"
+              placeholder="可选备注"
               maxLength={48}
-              className="px-2.5 py-1.5 rounded border border-[#E2E6EC] bg-white text-xs text-[#0F172A] outline-none focus:border-[#1D4ED8] w-48"
+              className="px-2.5 py-1.5 rounded border border-[#E2E6EC] bg-white text-xs text-[#0F172A] outline-none focus:border-[#1D4ED8] w-32"
             />
             <button
               type="button"
@@ -563,9 +661,11 @@ export function PreflightOverview({
           </div>
         )}
 
+        {snapshots.length > 0 && <SnapshotTrendChart snapshots={snapshots} />}
+
         {snapshots.length === 0 ? (
           <div className="px-5 py-8 text-center text-xs text-[#64748B]">
-            尚未保存快照。完成一次体检或载入联合演练包后，可手动保存脱敏指标用于整改前后对比。
+            尚未保存快照。完成一次体检或载入联合演练包后，填写服务名与版本保存脱敏指标，即可追踪多版本趋势。
           </div>
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
@@ -607,6 +707,16 @@ export function PreflightOverview({
                     className="flex flex-wrap items-center gap-x-3 gap-y-1 text-left cursor-pointer min-w-0"
                   >
                     <span className="font-semibold text-[#0F172A]">{s.label}</span>
+                    {s.serviceName && (
+                      <span className="font-mono text-[10.5px] text-[#334155] bg-[#F1F5F9] px-1.5 py-0.5 rounded">
+                        {s.serviceName}{s.appVersion ? `@${s.appVersion}` : ''}
+                      </span>
+                    )}
+                    {!s.serviceName && s.appVersion && (
+                      <span className="font-mono text-[10.5px] text-[#334155] bg-[#F1F5F9] px-1.5 py-0.5 rounded">
+                        {s.appVersion}
+                      </span>
+                    )}
                     <span className="font-mono tabular-nums text-[11px] text-[#64748B]">
                       {new Date(s.savedAt).toLocaleString('zh-CN', { hour12: false })}
                     </span>
@@ -657,6 +767,8 @@ export function PreflightOverview({
       <div className="text-[11.5px] text-[#64748B] flex flex-wrap items-center gap-x-3 gap-y-1 print:hidden">
         <span>本地 / CI 自动扫描：</span>
         <code className="font-mono text-[#334155]">npx tsx scripts/dj-check.ts scan . --format=sarif</code>
+        <span aria-hidden="true">·</span>
+        <code className="font-mono text-[#334155]">--format=bundle</code>
         <span aria-hidden="true">·</span>
         <span>规则均基于公开规范推导，B1–B9 实证工作流见 verify-rules.yml（待首次实跑归档）。</span>
       </div>
