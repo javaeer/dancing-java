@@ -258,6 +258,7 @@ jobs:
       - name: B4 - Verify fixture applies cleanly in Kind dry-run
         run: |
           set -euo pipefail
+          kubectl create namespace prod --dry-run=client -o yaml | kubectl apply -f -
           kubectl apply --dry-run=server -f examples/fixtures/clean-deployment.yaml | tee evidence/b4-server-dryrun.txt
 
       - name: Upload B3/B4 raw evidence artifacts
