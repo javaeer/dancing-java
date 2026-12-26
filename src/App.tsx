@@ -855,7 +855,16 @@ export default function App() {
           </div>
 
           <div className="pt-6 border-t border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#64748B]">
-            <span>Dancing Java · K8s/JVM/Spring 生产配置体检器与后端原理实验</span>
+            <span className="inline-flex items-center gap-2">
+              <img
+                src={`${import.meta.env.BASE_URL}brand-icon.png`}
+                alt=""
+                width={20}
+                height={20}
+                className="w-5 h-5 rounded shrink-0 object-contain"
+              />
+              <span>Dancing Java · K8s/JVM/Spring 生产配置体检器与后端原理实验</span>
+            </span>
             <span className="font-mono">Apache-2.0 · 纯前端本地解析 · 数据不出浏览器</span>
           </div>
         </div>

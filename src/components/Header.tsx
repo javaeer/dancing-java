@@ -83,9 +83,16 @@ export function Header({
             <button
               type="button"
               onClick={() => onSelectTopic('home')}
-              className="text-base sm:text-lg font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
+              className="inline-flex items-center gap-2 text-base sm:text-lg font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8]"
             >
-              Dancing Java
+              <img
+                src={`${import.meta.env.BASE_URL}brand-icon.png`}
+                alt=""
+                width={28}
+                height={28}
+                className="w-7 h-7 rounded-lg shrink-0 object-contain"
+              />
+              <span>Dancing Java</span>
             </button>
           </div>
 
@@ -169,7 +176,16 @@ export function Header({
           />
           <div className="relative z-10 w-[86vw] max-w-[360px] h-full bg-white shadow-2xl flex flex-col">
             <div className="px-4 h-14 border-b border-[#E2E6EC] flex items-center justify-between shrink-0">
-              <span className="text-base font-bold text-[#0F172A]">Dancing Java</span>
+              <span className="inline-flex items-center gap-2 text-base font-bold text-[#0F172A]">
+                <img
+                  src={`${import.meta.env.BASE_URL}brand-icon.png`}
+                  alt=""
+                  width={24}
+                  height={24}
+                  className="w-6 h-6 rounded-md shrink-0 object-contain"
+                />
+                <span>Dancing Java</span>
+              </span>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}

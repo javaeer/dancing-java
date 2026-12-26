@@ -16,14 +16,24 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: [
+          'favicon.ico',
+          'favicon-16x16.png',
+          'favicon-32x32.png',
+          'icon.svg',
+          'brand-icon.png',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+        ],
         manifest: {
           id: base,
           name: 'Dancing Java · 交互式后端架构图解',
           short_name: 'DancingJava',
           description: '纯前端本地运行的 K8s/JVM/Spring 生产配置体检器与 MySQL/jstack 诊断工具，配套 14 项核心原理实验与 51 篇工程速查附录。',
           lang: 'zh-CN',
-          theme_color: '#0F172A',
+          theme_color: '#022447',
           background_color: '#F7F8FA',
           display: 'standalone',
           orientation: 'any',
@@ -38,7 +48,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,json}'],
-          globIgnores: ['**/node_modules/**/*', 'og-image.png', '404.html'],
+          globIgnores: ['**/node_modules/**/*', 'og-image.png', '404.html', 'assets/aistudio/**'],
           cleanupOutdatedCaches: true,
         },
         devOptions: {
