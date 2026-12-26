@@ -193,7 +193,8 @@ function setMetaContent(selector: string, content: string) {
 function syncDocumentSeo(topicId: TopicId) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const baseNoSlash = APP_BASE_PATH === '/' ? '' : APP_BASE_PATH.slice(0, -1);
-  const siteUrl = `${window.location.origin}${baseNoSlash}`;
+  const envSiteUrl = import.meta.env.VITE_SITE_URL?.trim().replace(/\/+$/, '');
+  const siteUrl = envSiteUrl || `${window.location.origin}${baseNoSlash}`;
   const seo = buildTopicSeo(topicId, siteUrl);
 
   document.title = seo.title;

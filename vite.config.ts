@@ -2,18 +2,47 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
-  const rawBase = process.env.VITE_BASE_PATH?.trim();
+export default defineConfig(({mode}) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const rawBase = process.env.VITE_BASE_PATH?.trim() || env.VITE_BASE_PATH?.trim();
   const base = rawBase ? `${rawBase.replace(/\/+$/, '')}/` : '/';
+  const rawSiteUrl = process.env.VITE_SITE_URL?.trim() || env.VITE_SITE_URL?.trim();
+  const siteUrl = rawSiteUrl ? rawSiteUrl.replace(/\/+$/, '') : '';
 
   return {
     base,
     plugins: [
       react(),
       tailwindcss(),
+      ...(siteUrl
+        ? [
+            {
+              name: 'rewrite-seo-site-url',
+              transformIndexHtml(html: string) {
+                return html
+                  .replace(
+                    /(<link\s+rel="canonical"\s+href=")[^"]*(")/i,
+                    `$1${siteUrl}/$2`
+                  )
+                  .replace(
+                    /(<meta\s+property="og:url"\s+content=")[^"]*(")/i,
+                    `$1${siteUrl}/$2`
+                  )
+                  .replace(
+                    /(<meta\s+property="og:image"\s+content=")[^"]*(")/i,
+                    `$1${siteUrl}/og-image.png$2`
+                  )
+                  .replace(
+                    /(<meta\s+name="twitter:image"\s+content=")[^"]*(")/i,
+                    `$1${siteUrl}/og-image.png$2`
+                  );
+              },
+            },
+          ]
+        : []),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [

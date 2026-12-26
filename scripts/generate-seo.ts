@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadEnv } from 'vite';
 import { DOMAINS, TOPICS, type TopicMeta } from '../src/data/topics.ts';
 import { DIAGNOSTIC_NODE_META, DIAGNOSTIC_NODE_ORDER, type DiagnosticNodeId } from '../src/lib/preflightTypes.ts';
 import {
@@ -15,8 +16,22 @@ import {
 } from '../src/lib/seo.ts';
 
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
-const BASE_PATH = normalizeBasePath(process.env.VITE_BASE_PATH);
-const SITE_URL = normalizeSiteUrl(process.env.VITE_SITE_URL);
+
+function resolveMode(): string {
+  const eqFlag = process.argv.find((a) => a.startsWith('--mode='));
+  if (eqFlag) return eqFlag.slice('--mode='.length).trim() || 'production';
+  const idx = process.argv.indexOf('--mode');
+  if (idx !== -1 && process.argv[idx + 1]) return process.argv[idx + 1].trim() || 'production';
+  return 'production';
+}
+
+const MODE = resolveMode();
+if (fs.existsSync(path.resolve(process.cwd(), '.env.product')) && !fs.existsSync(path.resolve(process.cwd(), '.env.production'))) {
+  console.warn('[seo] 检测到 .env.product，但 Vite 标准生产环境文件名是 .env.production，请重命名后重新构建。');
+}
+const FILE_ENV = loadEnv(MODE, process.cwd(), 'VITE_');
+const BASE_PATH = normalizeBasePath(process.env.VITE_BASE_PATH?.trim() || FILE_ENV.VITE_BASE_PATH);
+const SITE_URL = normalizeSiteUrl(process.env.VITE_SITE_URL?.trim() || FILE_ENV.VITE_SITE_URL);
 
 function escapeHtml(value: string): string {
   return value
@@ -129,9 +144,12 @@ function renderPreflightPageHtml(template: string, nodeId?: DiagnosticNodeId): s
   html = replaceTag(html, /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
   html = replaceTag(html, /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeHtml(title)}" />`);
   html = replaceTag(html, /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeHtml(description)}" />`);
+  const imageUrl = `${SITE_URL}/og-image.png`;
   html = replaceTag(html, /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`);
+  html = replaceTag(html, /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`);
   html = replaceTag(html, /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapeHtml(title)}" />`);
   html = replaceTag(html, /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
+  html = replaceTag(html, /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`);
   html = replaceTag(html, /<script\s+type="application\/ld\+json"\s+id="dj-jsonld">[\s\S]*?<\/script>/i, `<script type="application/ld+json" id="dj-jsonld">${safeJsonLd(jsonLd)}</script>`);
   html = replaceTag(html, /<div\s+id="root">[\s\S]*?<\/div>/i, `<div id="root">${noscript}</div>`);
   return html;
